@@ -1,0 +1,23 @@
+spring:
+  mongodb:
+    uri: ${MONGODB_URI}
+  rabbitmq:
+    host: ${RABBITMQ_HOST}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER}
+    password: ${RABBITMQ_PASS}
+
+springdoc:
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:false}
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:false}
+
+notification:
+  security:
+    api-key-enabled: ${NOTIFICATION_API_KEY_ENABLED:true}
+
+logging:
+  level:
+    root: WARN
+    br.com.rss.notificationengine: INFO

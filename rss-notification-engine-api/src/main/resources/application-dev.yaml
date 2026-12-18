@@ -1,0 +1,17 @@
+spring:
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://rss_admin:rss_password@mongodb:27017/rss_notification_db?authSource=admin}
+  rabbitmq:
+    host: ${RABBITMQ_HOST:rabbitmq}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:rss_user}
+    password: ${RABBITMQ_PASS:rss_pass}
+
+management:
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    br.com.rss.notificationengine: DEBUG

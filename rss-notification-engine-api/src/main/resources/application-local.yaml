@@ -1,0 +1,25 @@
+spring:
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://rss_admin:rss_password@localhost:27017/rss_notification_db?authSource=admin}
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:rss_user}
+    password: ${RABBITMQ_PASS:rss_pass}
+  docker:
+    compose:
+      enabled: ${DOCKER_COMPOSE_ENABLED:false}
+      file: ../docker-compose.yml
+
+management:
+  endpoint:
+    health:
+      show-details: always
+
+notification:
+  browser:
+    open-on-startup: ${OPEN_SWAGGER_ON_STARTUP:true}
+
+logging:
+  level:
+    br.com.rss.notificationengine: DEBUG

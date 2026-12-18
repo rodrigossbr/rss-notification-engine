@@ -1,0 +1,20 @@
+spring:
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://localhost:27017/rss_notification_test}
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    listener:
+      simple:
+        auto-startup: false
+
+notification:
+  retry:
+    default-max-attempts: 3
+    initial-delay-ms: 1000
+    multiplier: 2.0
+    max-delay-ms: 10000
+  browser:
+    open-on-startup: false
+  security:
+    api-key-enabled: false

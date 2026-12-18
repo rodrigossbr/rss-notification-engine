@@ -1,0 +1,182 @@
+spring:
+  application:
+    name: rss-notification-engine-api
+  profiles:
+    default: local
+  threads:
+    virtual:
+      enabled: true
+  docker:
+    compose:
+      enabled: false
+  data:
+    mongodb:
+      auto-index-creation: true
+  rabbitmq:
+    listener:
+      simple:
+        concurrency: 2
+        max-concurrency: 10
+        prefetch: 10
+        default-requeue-rejected: false
+
+server:
+  port: ${SERVER_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+
+notification:
+  retry:
+    default-max-attempts: ${NOTIFICATION_RETRY_MAX_ATTEMPTS:3}
+    initial-delay-ms: ${NOTIFICATION_RETRY_INITIAL_DELAY_MS:5000}
+    multiplier: ${NOTIFICATION_RETRY_MULTIPLIER:3.0}
+    max-delay-ms: ${NOTIFICATION_RETRY_MAX_DELAY_MS:60000}
+  cors:
+    allowed-origins:
+      - ${CORS_ALLOWED_ORIGIN:http://localhost:4200}
+  security:
+    api-key-enabled: ${NOTIFICATION_API_KEY_ENABLED:false}
+    api-key-header: ${NOTIFICATION_API_KEY_HEADER:X-API-Key}
+    api-key: ${NOTIFICATION_API_KEY:}
+  browser:
+    open-on-startup: false
+  providers:
+    - code: smtp-default
+      name: SMTP Padrão (Mailpit / Servidor SMTP)
+      channel: EMAIL
+      type: SMTP
+      enabled: ${PROVIDER_SMTP_ENABLED:true}
+      priority: 10
+      description: Envio SMTP compatível com Mailpit (local), Gmail, Brevo, Zoho ou servidor próprio.
+      settings:
+        host: ${SMTP_HOST:localhost}
+        port: ${SMTP_PORT:1025}
+        from: ${SMTP_FROM:no-reply@rss-notification.local}
+        username: ${SMTP_USERNAME:}
+        password: ${SMTP_PASSWORD:}
+        auth: ${SMTP_AUTH:false}
+        starttls: ${SMTP_STARTTLS:false}
+        ssl: ${SMTP_SSL:false}
+
+    - code: resend-email
+      name: Resend Email API
+      channel: EMAIL
+      type: RESEND
+      enabled: ${PROVIDER_RESEND_ENABLED:false}
+      priority: 20
+      description: API REST moderna para e-mail (free tier de 3.000 e-mails/mês).
+      settings:
+        baseUrl: ${RESEND_BASE_URL:https://api.resend.com}
+        apiKey: ${RESEND_API_KEY:}
+        from: ${RESEND_FROM:onboarding@resend.dev}
+
+    - code: email-mock
+      name: Mock Email (Fallback Local)
+      channel: EMAIL
+      type: MOCK
+      enabled: ${PROVIDER_MOCK_EMAIL_ENABLED:false}
+      priority: 99
+      description: Simulador local de e-mail para desenvolvimento e testes sem servidor SMTP.
+
+    - code: ntfy-default
+      name: ntfy Push (Open-Source)
+      channel: PUSH
+      type: NTFY
+      enabled: ${PROVIDER_NTFY_ENABLED:true}
+      priority: 10
+      description: Servidor push 100% open-source (Docker local ou https://ntfy.sh).
+      settings:
+        baseUrl: ${NTFY_BASE_URL:http://localhost:8090}
+        accessToken: ${NTFY_ACCESS_TOKEN:}
+        defaultPriority: ${NTFY_DEFAULT_PRIORITY:default}
+
+    - code: fcm-push
+      name: Firebase Cloud Messaging (FCM v1)
+      channel: PUSH
+      type: FCM
+      enabled: ${PROVIDER_FCM_ENABLED:false}
+      priority: 20
+      description: Push gratuito e ilimitado pelo Google Firebase (HTTP v1).
+      settings:
+        baseUrl: ${FCM_BASE_URL:https://fcm.googleapis.com}
+        projectId: ${FCM_PROJECT_ID:}
+        accessToken: ${FCM_ACCESS_TOKEN:}
+
+    - code: push-mock
+      name: Mock Push (Fallback Local)
+      channel: PUSH
+      type: MOCK
+      enabled: ${PROVIDER_MOCK_PUSH_ENABLED:false}
+      priority: 99
+      description: Simulador local de push notification.
+
+    - code: meta-whatsapp
+      name: Meta WhatsApp Business Cloud API
+      channel: WHATSAPP
+      type: META_WHATSAPP
+      enabled: ${PROVIDER_META_WHATSAPP_ENABLED:false}
+      priority: 10
+      description: API oficial da Meta com sandbox gratuito para testes.
+      settings:
+        baseUrl: ${META_WHATSAPP_BASE_URL:https://graph.facebook.com}
+        apiVersion: ${META_WHATSAPP_API_VERSION:v22.0}
+        phoneNumberId: ${META_WHATSAPP_PHONE_NUMBER_ID:}
+        accessToken: ${META_WHATSAPP_ACCESS_TOKEN:}
+
+    - code: evolution-whatsapp
+      name: Evolution API (WhatsApp Self-Hosted)
+      channel: WHATSAPP
+      type: EVOLUTION_API
+      enabled: ${PROVIDER_EVOLUTION_ENABLED:false}
+      priority: 20
+      description: Gateway WhatsApp open-source self-hosted via Docker.
+      settings:
+        baseUrl: ${EVOLUTION_BASE_URL:http://localhost:8081}
+        instance: ${EVOLUTION_INSTANCE:default}
+        apiKey: ${EVOLUTION_API_KEY:}
+
+    - code: whatsapp-mock
+      name: Mock WhatsApp (Local)
+      channel: WHATSAPP
+      type: MOCK
+      enabled: ${PROVIDER_MOCK_WHATSAPP_ENABLED:true}
+      priority: 99
+      description: Simulador local de WhatsApp para desenvolvimento sem credenciais externas.
+
+    - code: twilio-sms
+      name: Twilio Programmable SMS
+      channel: SMS
+      type: TWILIO
+      enabled: ${PROVIDER_TWILIO_ENABLED:false}
+      priority: 10
+      description: SMS via Twilio REST API (conta trial gratuita com crédito inicial).
+      settings:
+        baseUrl: ${TWILIO_BASE_URL:https://api.twilio.com}
+        accountSid: ${TWILIO_ACCOUNT_SID:}
+        authToken: ${TWILIO_AUTH_TOKEN:}
+        fromNumber: ${TWILIO_FROM_NUMBER:}
+
+    - code: sms-mock
+      name: Mock SMS (Local)
+      channel: SMS
+      type: MOCK
+      enabled: ${PROVIDER_MOCK_SMS_ENABLED:true}
+      priority: 99
+      description: Simulador local de SMS para desenvolvimento sem custos de operadora.
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{requestId:-}] %logger{36} - %msg%n"
