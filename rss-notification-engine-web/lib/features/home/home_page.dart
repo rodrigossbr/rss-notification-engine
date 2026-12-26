@@ -401,7 +401,7 @@ class _KpiGrid extends StatelessWidget {
             : constraints.maxWidth >= 560
             ? 2
             : 1;
-        final spacing = 16.0;
+        const spacing = 16.0;
         final cardWidth =
             (constraints.maxWidth - spacing * (columns - 1)) / columns;
 
