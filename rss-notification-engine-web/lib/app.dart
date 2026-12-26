@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'core/api/notification_api_client.dart';
+import 'core/config/app_config.dart';
 import 'core/models/notification_models.dart';
 import 'core/state/app_settings_controller.dart';
 import 'core/theme/app_theme.dart';
@@ -65,7 +66,7 @@ class _RssNotificationEngineAppState extends State<RssNotificationEngineApp> {
   @override
   void initState() {
     super.initState();
-    if (widget.checkHealthOnStart) {
+    if (widget.checkHealthOnStart && AppConfig.showApiStatusBadge) {
       _refreshHealth();
     }
   }

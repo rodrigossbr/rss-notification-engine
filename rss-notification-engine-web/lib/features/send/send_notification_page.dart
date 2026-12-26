@@ -29,14 +29,15 @@ class SendNotificationPage extends StatefulWidget {
 class _SendNotificationPageState extends State<SendNotificationPage> {
   final _formKey = GlobalKey<FormState>();
 
-  bool _batchMode = false;
   NotificationChannel _channel = NotificationChannel.email;
   String? _selectedProviderCode;
   bool _isHtml = false;
   int _maxAttempts = 3;
 
-  final _destinationController = TextEditingController();
-  final _batchDestinationsController = TextEditingController();
+  static const int _maxDestinations = 100;
+  final List<String> _destinations = [];
+  final _destinationInputController = TextEditingController();
+  final _destinationFocusNode = FocusNode();
   final _subjectController = TextEditingController();
   final _bodyController = TextEditingController();
   final _idempotencyController = TextEditingController();
@@ -59,13 +60,19 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
   @override
   void initState() {
     super.initState();
+    _destinationFocusNode.addListener(_onDestinationFocusChanged);
     _loadProviders();
+  }
+
+  void _onDestinationFocusChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    _destinationController.dispose();
-    _batchDestinationsController.dispose();
+    _destinationFocusNode.removeListener(_onDestinationFocusChanged);
+    _destinationInputController.dispose();
+    _destinationFocusNode.dispose();
     _subjectController.dispose();
     _bodyController.dispose();
     _idempotencyController.dispose();
@@ -73,6 +80,66 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
       row.dispose();
     }
     super.dispose();
+  }
+
+  void _addDestinationsFromRaw(String raw, {bool keepFocus = false}) {
+    final tokens = raw
+        .split(RegExp(r'[\r\n,;]+'))
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (tokens.isEmpty) {
+      _destinationInputController.clear();
+      return;
+    }
+
+    var limitReached = false;
+    setState(() {
+      for (final token in tokens) {
+        if (_destinations.length >= _maxDestinations) {
+          limitReached = true;
+          break;
+        }
+        final exists = _destinations.any(
+          (d) => d.toLowerCase() == token.toLowerCase(),
+        );
+        if (!exists) {
+          _destinations.add(token);
+        }
+      }
+      _destinationInputController.clear();
+    });
+
+    if (limitReached && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Limite máximo de $_maxDestinations destinatários atingido.'),
+        ),
+      );
+    }
+    if (keepFocus) {
+      _destinationFocusNode.requestFocus();
+    }
+  }
+
+  void _onDestinationInputChanged(String value) {
+    if (value.contains(',') || value.contains(';') || value.contains('\n')) {
+      _addDestinationsFromRaw(value, keepFocus: true);
+    }
+  }
+
+  int get _effectiveDestinationCount {
+    final pending = _destinationInputController.text.trim();
+    if (pending.isEmpty) return _destinations.length;
+    final pendingTokens = pending
+        .split(RegExp(r'[\r\n,;]+'))
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .where(
+          (t) => !_destinations.any((d) => d.toLowerCase() == t.toLowerCase()),
+        )
+        .length;
+    return _destinations.length + pendingTokens;
   }
 
   Future<void> _loadProviders() async {
@@ -205,6 +272,9 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
   }
 
   Future<void> _submit() async {
+    if (_destinationInputController.text.trim().isNotEmpty) {
+      _addDestinationsFromRaw(_destinationInputController.text);
+    }
     if (!_formKey.currentState!.validate()) return;
 
     final metadata = <String, String>{};
@@ -221,20 +291,10 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
     });
 
     try {
-      if (_batchMode) {
-        final destinations = _batchDestinationsController.text
-            .split(RegExp(r'[\r\n,;]+'))
-            .map((e) => e.trim())
-            .where((e) => e.isNotEmpty)
-            .toList();
+      final destinations = List<String>.unmodifiable(_destinations);
+      final isBatch = destinations.length > 1;
 
-        if (destinations.isEmpty) {
-          throw Exception('Informe pelo menos um destino (um por linha).');
-        }
-        if (destinations.length > 100) {
-          throw Exception('O limite por lote é de 100 notificações.');
-        }
-
+      if (isBatch) {
         final payloads = destinations
             .map(
               (dest) => NotificationSendPayload(
@@ -261,7 +321,7 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
         });
       } else {
         final payload = NotificationSendPayload(
-          destination: _destinationController.text,
+          destination: destinations.first,
           channel: _channel,
           providerCode: _selectedProviderCode,
           subject: _supportsSubject ? _subjectController.text : null,
@@ -289,7 +349,7 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              _batchMode
+              isBatch
                   ? '${_acceptedResults.length} notificações enfileiradas no RabbitMQ!'
                   : 'Notificação aceita e enfileirada no RabbitMQ!',
             ),
@@ -307,30 +367,25 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
 
   void _fillExample() {
     setState(() {
+      _destinations.clear();
+      _destinationInputController.clear();
       switch (_channel) {
         case NotificationChannel.email:
-          _destinationController.text = 'destinatario@exemplo.com';
-          _batchDestinationsController.text =
-              'alice@exemplo.com\nbob@exemplo.com';
+          _destinations.add('destinatario@exemplo.com');
           _subjectController.text = 'Bem-vindo ao RSS Notification Engine';
           _bodyController.text = _isHtml
               ? '<h2>Olá!</h2><p>Esta é uma notificação enviada via <strong>RSS Notification Engine</strong>.</p>'
               : 'Olá! Esta é uma notificação enviada via RSS Notification Engine.';
         case NotificationChannel.push:
-          _destinationController.text = 'rss-alerts';
-          _batchDestinationsController.text = 'rss-alerts\nrss-ops';
+          _destinations.add('rss-alerts');
           _subjectController.text = 'Alerta do Sistema';
           _bodyController.text = 'Deploy concluído com sucesso no ambiente!';
         case NotificationChannel.whatsapp:
-          _destinationController.text = '+5551999999999';
-          _batchDestinationsController.text =
-              '+5551999999999\n+5551988888888';
+          _destinations.add('+5551999999999');
           _bodyController.text =
               'Olá! Seu pedido #1024 foi confirmado e está em preparação.';
         case NotificationChannel.sms:
-          _destinationController.text = '+5551999999999';
-          _batchDestinationsController.text =
-              '+5551999999999\n+5551988888888';
+          _destinations.add('+5551999999999');
           _bodyController.text = 'Seu código de verificação RSS é 482910.';
       }
     });
@@ -351,25 +406,15 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
             children: [
               Row(
                 children: [
-                  SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(
-                        value: false,
-                        icon: Icon(Icons.send_outlined, size: 18),
-                        label: Text('Envio Único'),
+                  Expanded(
+                    child: Text(
+                      'Adicione 1 ou mais destinatários — envios múltiplos são automaticamente despachados em lote.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurface.withValues(alpha: 0.72),
                       ),
-                      ButtonSegment(
-                        value: true,
-                        icon: Icon(Icons.layers_outlined, size: 18),
-                        label: Text('Envio em Lote'),
-                      ),
-                    ],
-                    selected: {_batchMode},
-                    onSelectionChanged: (set) {
-                      setState(() => _batchMode = set.first);
-                    },
+                    ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 12),
                   OutlinedButton.icon(
                     onPressed: _fillExample,
                     icon: const Icon(Icons.auto_fix_high_outlined, size: 18),
@@ -457,9 +502,13 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                             ),
                             child: Row(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.warning_amber_rounded,
-                                  color: Color(0xFFFBBF24),
+                                  color:
+                                      Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? const Color(0xFFFBBF24)
+                                      : const Color(0xFFB45309),
                                   size: 20,
                                 ),
                                 const SizedBox(width: 12),
@@ -566,38 +615,150 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                         const Divider(),
                         const SizedBox(height: 18),
                         Text(
-                          '2. Destinatário & Conteúdo',
+                          '2. Destinatários & Conteúdo',
                           style: Theme.of(context).textTheme.titleSmall
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                         const SizedBox(height: 14),
-                        if (_batchMode)
-                          TextFormField(
-                            controller: _batchDestinationsController,
-                            maxLines: 4,
-                            decoration: InputDecoration(
-                              labelText:
-                                  'Destinatários (um por linha, até 100)',
-                              hintText: _channel.destinationHint,
-                              alignLabelWithHint: true,
-                            ),
-                            validator: (v) => (v == null || v.trim().isEmpty)
-                                ? 'Informe ao menos um destinatário'
-                                : null,
-                          )
-                        else
-                          TextFormField(
-                            controller: _destinationController,
-                            decoration: InputDecoration(
-                              labelText: 'Destinatário (${_channel.label})',
-                              hintText: _channel.destinationHint,
-                              prefixIcon: Icon(_channel.icon, size: 18),
-                            ),
-                            validator: (v) => (v == null || v.trim().isEmpty)
-                                ? 'O destino é obrigatório'
-                                : null,
-                          ),
-                        if (!_batchMode) ...[
+                        FormField<List<String>>(
+                          validator: (_) {
+                            if (_destinations.isEmpty &&
+                                _destinationInputController.text
+                                    .trim()
+                                    .isEmpty) {
+                              return 'Informe ao menos um destinatário';
+                            }
+                            if (_destinations.length > _maxDestinations) {
+                              return 'O limite máximo é de $_maxDestinations destinatários';
+                            }
+                            return null;
+                          },
+                          builder: (fieldState) {
+                            final hasError = fieldState.hasError;
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                InputDecorator(
+                                  isFocused: _destinationFocusNode.hasFocus,
+                                  decoration: InputDecoration(
+                                    labelText:
+                                        'Destinatários (${_channel.label})',
+                                    prefixIcon: Icon(_channel.icon, size: 18),
+                                    errorText: fieldState.errorText,
+                                    helperText: hasError
+                                        ? null
+                                        : 'Digite e pressione Enter, vírgula ou ponto e vírgula para adicionar vários (até $_maxDestinations)',
+                                    suffixIcon: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (_destinations.length > 1)
+                                          TextButton(
+                                            onPressed: () {
+                                              setState(_destinations.clear);
+                                              fieldState.didChange(
+                                                _destinations,
+                                              );
+                                            },
+                                            child: const Text('Limpar'),
+                                          ),
+                                        IconButton(
+                                          tooltip: 'Adicionar destinatário',
+                                          icon: const Icon(
+                                            Icons.add_circle_outline,
+                                            size: 20,
+                                          ),
+                                          onPressed: () {
+                                            _addDestinationsFromRaw(
+                                              _destinationInputController.text,
+                                              keepFocus: true,
+                                            );
+                                            fieldState.didChange(_destinations);
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  child: Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      for (
+                                        var i = 0;
+                                        i < _destinations.length;
+                                        i++
+                                      )
+                                        InputChip(
+                                          avatar: Icon(_channel.icon, size: 15),
+                                          label: Text(_destinations[i]),
+                                          onDeleted: () {
+                                            setState(
+                                              () => _destinations.removeAt(i),
+                                            );
+                                            fieldState.didChange(_destinations);
+                                          },
+                                          visualDensity: VisualDensity.compact,
+                                        ),
+                                      ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          minWidth: 180,
+                                          maxWidth: 320,
+                                        ),
+                                        child: TextField(
+                                          key: const Key(
+                                            'destination-chip-input',
+                                          ),
+                                          controller:
+                                              _destinationInputController,
+                                          focusNode: _destinationFocusNode,
+                                          decoration: InputDecoration(
+                                            isDense: true,
+                                            filled: false,
+                                            border: InputBorder.none,
+                                            enabledBorder: InputBorder.none,
+                                            focusedBorder: InputBorder.none,
+                                            contentPadding:
+                                                const EdgeInsets.symmetric(
+                                                  vertical: 6,
+                                                ),
+                                            hintText: _destinations.isEmpty
+                                                ? _channel.destinationHint
+                                                : 'Adicionar outro...',
+                                          ),
+                                          onChanged: (value) {
+                                            _onDestinationInputChanged(value);
+                                            fieldState.didChange(_destinations);
+                                          },
+                                          onSubmitted: (value) {
+                                            _addDestinationsFromRaw(
+                                              value,
+                                              keepFocus: true,
+                                            );
+                                            fieldState.didChange(_destinations);
+                                          },
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (_destinations.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    _destinations.length == 1
+                                        ? '1 destinatário (envio único)'
+                                        : '${_destinations.length}/$_maxDestinations destinatários (envio em lote automático)',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(color: scheme.secondary),
+                                  ),
+                                ],
+                              ],
+                            );
+                          },
+                        ),
+                        if (_effectiveDestinationCount <= 1) ...[
                           const SizedBox(height: 14),
                           TextFormField(
                             controller: _idempotencyController,
@@ -720,10 +881,14 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                             ),
                             child: Row(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.info_outline,
                                   size: 18,
-                                  color: Color(0xFFFBBF24),
+                                  color:
+                                      Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? const Color(0xFFFBBF24)
+                                      : const Color(0xFFB45309),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
@@ -893,8 +1058,8 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                                     )
                                   : const Icon(Icons.send_rounded, size: 18),
                               label: Text(
-                                _batchMode
-                                    ? 'Enfileirar Lote'
+                                _effectiveDestinationCount > 1
+                                    ? 'Enfileirar ($_effectiveDestinationCount destinatários)'
                                     : 'Enfileirar Notificação',
                               ),
                             ),

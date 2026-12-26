@@ -77,6 +77,11 @@ class AppConfig {
     defaultValue: true,
   );
 
+  static const bool showApiStatusBadge = bool.fromEnvironment(
+    'SHOW_API_STATUS_BADGE',
+    defaultValue: true,
+  );
+
   static const String swaggerUrlOverride = String.fromEnvironment(
     'SWAGGER_URL',
     defaultValue: '',

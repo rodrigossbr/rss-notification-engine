@@ -128,9 +128,10 @@ void main() {
     expect(find.text('7'), findsOneWidget);
     expect(find.text('v0.1.2'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Alternar para tema claro'));
+    await tester.tap(find.text('Tema claro'));
     await tester.pumpAndSettle();
     expect(settings.isDarkMode, isFalse);
+    expect(find.text('Tema escuro'), findsOneWidget);
 
     await tester.tap(find.text('Provedores'));
     await tester.pumpAndSettle();
@@ -447,6 +448,15 @@ void main() {
             as List<dynamic>;
     expect(attachments, hasLength(1));
     expect((attachments.first as Map)['filename'], 'comprovante.pdf');
+
+    // Adding a second recipient via comma creates a second InputChip and switches to batch
+    await tester.ensureVisible(find.byType(InputChip));
+    expect(find.widgetWithText(InputChip, 'destinatario@exemplo.com'), findsOneWidget);
+    final recipientField = find.byKey(const Key('destination-chip-input'));
+    await tester.enterText(recipientField, 'segundo@exemplo.com,');
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(InputChip, 'segundo@exemplo.com'), findsOneWidget);
+    expect(find.text('Enfileirar (2 destinatários)'), findsOneWidget);
 
     await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'SMS'));
     await tester.tap(find.widgetWithText(ChoiceChip, 'SMS'));

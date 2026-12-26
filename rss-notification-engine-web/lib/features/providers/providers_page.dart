@@ -396,7 +396,11 @@ class _ProvidersPageState extends State<ProvidersPage> {
                                             fontSize: 12,
                                             fontWeight: FontWeight.w700,
                                             color: provider.enabled
-                                                ? const Color(0xFF34D399)
+                                                ? (Theme.of(context)
+                                                              .brightness ==
+                                                          Brightness.dark
+                                                      ? const Color(0xFF34D399)
+                                                      : const Color(0xFF047857))
                                                 : scheme.outline,
                                           ),
                                         ),
@@ -443,10 +447,14 @@ class _ProvidersPageState extends State<ProvidersPage> {
                                     ),
                                     child: Row(
                                       children: [
-                                        const Icon(
+                                        Icon(
                                           Icons.warning_amber_rounded,
                                           size: 18,
-                                          color: Color(0xFFFBBF24),
+                                          color:
+                                              Theme.of(context).brightness ==
+                                                  Brightness.dark
+                                              ? const Color(0xFFFBBF24)
+                                              : const Color(0xFFB45309),
                                         ),
                                         const SizedBox(width: 10),
                                         Expanded(

@@ -304,14 +304,94 @@ class _TopHeader extends StatelessWidget {
                 onPressed: () => Scaffold.of(ctx).openDrawer(),
               ),
             ),
-          Text(
-            title,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
-          const Spacer(),
+          const SizedBox(width: 12),
+          if (AppConfig.showApiStatusBadge) ...[
+            InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: AppConfig.allowConnectionOverride ? onOpenSettings : null,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: statusColor.withValues(alpha: 0.4)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: statusColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      statusLabel,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: statusColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+          ],
+          if (compactHeader)
+            IconButton(
+              tooltip: settings.isDarkMode
+                  ? 'Alternar para tema claro'
+                  : 'Alternar para tema escuro',
+              icon: Icon(
+                settings.isDarkMode
+                    ? Icons.light_mode_outlined
+                    : Icons.dark_mode_outlined,
+              ),
+              onPressed: settings.toggleTheme,
+            )
+          else
+            Tooltip(
+              message: settings.isDarkMode
+                  ? 'Alternar para tema claro'
+                  : 'Alternar para tema escuro',
+              child: OutlinedButton.icon(
+                onPressed: settings.toggleTheme,
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                ),
+                icon: Icon(
+                  settings.isDarkMode
+                      ? Icons.light_mode_outlined
+                      : Icons.dark_mode_outlined,
+                  size: 16,
+                ),
+                label: Text(settings.isDarkMode ? 'Tema claro' : 'Tema escuro'),
+              ),
+            ),
           if (AppConfig.showSwaggerLink) ...[
+            const SizedBox(width: 8),
             if (compactHeader)
               IconButton(
                 tooltip: 'Abrir Swagger API ($swaggerUrl)',
@@ -334,60 +414,15 @@ class _TopHeader extends StatelessWidget {
                   label: const Text('Swagger API'),
                 ),
               ),
-            const SizedBox(width: 10),
           ],
-          InkWell(
-            borderRadius: BorderRadius.circular(20),
-            onTap: AppConfig.allowConnectionOverride ? onOpenSettings : null,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: statusColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: statusColor.withValues(alpha: 0.4)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: statusColor,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    statusLabel,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: statusColor,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          IconButton(
-            tooltip: settings.isDarkMode
-                ? 'Alternar para tema claro'
-                : 'Alternar para tema escuro',
-            icon: Icon(
-              settings.isDarkMode
-                  ? Icons.light_mode_outlined
-                  : Icons.dark_mode_outlined,
-            ),
-            onPressed: settings.toggleTheme,
-          ),
-          if (AppConfig.allowConnectionOverride)
+          if (AppConfig.allowConnectionOverride) ...[
+            const SizedBox(width: 4),
             IconButton(
               tooltip: 'Configurar conexão da API',
               icon: const Icon(Icons.settings_outlined),
               onPressed: onOpenSettings,
             ),
+          ],
         ],
       ),
     );

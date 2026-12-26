@@ -10,45 +10,46 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final (bg, fg, icon) = switch (status) {
       NotificationStatus.sent => (
-        const Color(0xFF10B981).withValues(alpha: 0.16),
-        const Color(0xFF34D399),
+        const Color(0xFF10B981).withValues(alpha: isDark ? 0.16 : 0.12),
+        isDark ? const Color(0xFF34D399) : const Color(0xFF047857),
         Icons.check_circle_outline,
       ),
       NotificationStatus.delivered => (
-        const Color(0xFF059669).withValues(alpha: 0.18),
-        const Color(0xFF10B981),
+        const Color(0xFF059669).withValues(alpha: isDark ? 0.18 : 0.12),
+        isDark ? const Color(0xFF10B981) : const Color(0xFF065F46),
         Icons.done_all,
       ),
       NotificationStatus.read => (
-        const Color(0xFF0284C7).withValues(alpha: 0.18),
-        const Color(0xFF38BDF8),
+        const Color(0xFF0284C7).withValues(alpha: isDark ? 0.18 : 0.12),
+        isDark ? const Color(0xFF38BDF8) : const Color(0xFF0369A1),
         Icons.visibility_outlined,
       ),
       NotificationStatus.bounced => (
-        const Color(0xFFF97316).withValues(alpha: 0.18),
-        const Color(0xFFFB923C),
+        const Color(0xFFF97316).withValues(alpha: isDark ? 0.18 : 0.12),
+        isDark ? const Color(0xFFFB923C) : const Color(0xFFC2410C),
         Icons.assignment_return_outlined,
       ),
       NotificationStatus.queued || NotificationStatus.pending => (
-        const Color(0xFF38BDF8).withValues(alpha: 0.16),
-        const Color(0xFF38BDF8),
+        const Color(0xFF38BDF8).withValues(alpha: isDark ? 0.16 : 0.12),
+        isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
         Icons.schedule,
       ),
       NotificationStatus.processing => (
-        const Color(0xFF818CF8).withValues(alpha: 0.18),
-        const Color(0xFF818CF8),
+        const Color(0xFF818CF8).withValues(alpha: isDark ? 0.18 : 0.12),
+        isDark ? const Color(0xFF818CF8) : const Color(0xFF4338CA),
         Icons.sync,
       ),
       NotificationStatus.retrying => (
-        const Color(0xFFF59E0B).withValues(alpha: 0.18),
-        const Color(0xFFFBBF24),
+        const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.18 : 0.14),
+        isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
         Icons.refresh,
       ),
       NotificationStatus.failed || NotificationStatus.dlq => (
-        const Color(0xFFEF4444).withValues(alpha: 0.18),
-        const Color(0xFFF87171),
+        const Color(0xFFEF4444).withValues(alpha: isDark ? 0.18 : 0.12),
+        isDark ? const Color(0xFFF87171) : const Color(0xFFB91C1C),
         Icons.error_outline,
       ),
     };

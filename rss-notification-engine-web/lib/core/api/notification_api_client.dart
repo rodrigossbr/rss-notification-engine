@@ -43,7 +43,10 @@ class NotificationApiClient {
   Future<bool> checkHealth() async {
     try {
       final response = await _http
-          .get(_uri('/actuator/health'), headers: _headers())
+          .get(
+            _uri('/actuator/health'),
+            headers: const {'Accept': 'application/json'},
+          )
           .timeout(const Duration(seconds: 6));
       return response.statusCode >= 200 && response.statusCode < 300;
     } catch (_) {
