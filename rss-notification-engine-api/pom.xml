@@ -11,7 +11,7 @@
 
     <groupId>br.com.rss</groupId>
     <artifactId>rss-notification-engine-api</artifactId>
-    <version>0.1.2</version>
+    <version>0.1.3</version>
     <name>rss-notification-engine-api</name>
     <description>RSS Notification Engine API - Asynchronous multi-channel, multi-provider notification hub</description>
     <url>https://github.com/rodrigossbr/rss-notification-engine</url>

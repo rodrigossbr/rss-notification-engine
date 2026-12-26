@@ -5,7 +5,7 @@
 
   <p><a href="./README.pt-br.md">Leia em Português (PT-BR)</a></p>
 
-  [![Version](https://img.shields.io/badge/Version-0.1.2-blue?style=flat-square)](./pom.xml)
+  [![Version](https://img.shields.io/badge/Version-0.1.3-blue?style=flat-square)](./pom.xml)
   [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0284c7?style=flat-square&logo=githubpages)](https://rodrigossbr.github.io/rss-notification-engine/)
   [![Swagger API](https://img.shields.io/badge/Swagger%20API-Cloud%20Run-85EA2D?style=flat-square&logo=swagger&logoColor=black)](https://rss-notification-engine-api-1000213971451.us-central1.run.app/swagger-ui.html)
   [![Java](https://img.shields.io/badge/Java-26-orange?style=flat-square&logo=openjdk)](https://openjdk.org/)
@@ -33,7 +33,7 @@
 | **Messaging** | RabbitMQ (Spring AMQP) | `4` | Main topic exchange, TTL exponential retry queues, and Dead Letter Queues |
 | **Database** | MongoDB | `8` | `provider_configs` (UUID + AES-256-GCM secrets) and `notification_logs` |
 | **Documentation** | Springdoc OpenAPI 3 | `3.3.0` | Swagger UI (`/swagger-ui.html`) and `/v3/api-docs` |
-| **Quality & Testing** | JUnit 5, Mockito, MockMvc, JaCoCo, Checkstyle | `0.8.15` / `3.6.0` | Automated unit tests (47 tests), HTML reports, strict Checkstyle |
+| **Quality & Testing** | JUnit 5, Mockito, MockMvc, JaCoCo, Checkstyle | `0.8.15` / `3.6.0` | Automated unit tests (48 tests), HTML reports, strict Checkstyle |
 
 ## Endpoints
 

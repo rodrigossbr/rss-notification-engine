@@ -5,7 +5,7 @@
 
   <p><a href="./README.pt-br.md">Leia em Português (PT-BR)</a></p>
 
-  [![Version](https://img.shields.io/badge/Version-0.1.2-blue?style=flat-square)](./pubspec.yaml)
+  [![Version](https://img.shields.io/badge/Version-0.1.3-blue?style=flat-square)](./pubspec.yaml)
   [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0284c7?style=flat-square&logo=githubpages)](https://rodrigossbr.github.io/rss-notification-engine/)
   [![Swagger API](https://img.shields.io/badge/Swagger%20API-Cloud%20Run-85EA2D?style=flat-square&logo=swagger&logoColor=black)](https://rss-notification-engine-api-1000213971451.us-central1.run.app/swagger-ui.html)
   [![Flutter](https://img.shields.io/badge/Flutter-3.50%20Web-02569B?style=flat-square&logo=flutter)](https://flutter.dev/)
@@ -35,7 +35,7 @@ Official frontend for **RSS Notification Engine**, integrated with all REST endp
 | **HTTP Client** | `http` with UTF-8 decoding & RFC 7807 `ProblemDetail` parsing | 1.7 |
 | **Formatting & Persistence** | `intl` (PT-BR dates/numbers) + `shared_preferences` (theme, API URL, `X-API-Key`) | 0.20 / 2.5 |
 | **Environment Config** | Native `--dart-define-from-file` JSON profiles (`local`, `dev`, `hml`, `prod`, `github`, `test`) | — |
-| **Testing & Quality** | `flutter analyze` (`flutter_lints`) + `flutter test` (unit & widget tests) | 8 tests |
+| **Testing & Quality** | `flutter analyze` (`flutter_lints`) + `flutter test` (unit & widget tests) | 23 tests |
 
 ---
 
@@ -94,7 +94,7 @@ dart run tool/generate_coverage_report.dart --open
 flutter build web --release \
   --dart-define-from-file=config/env.github.json \
   --base-href "/rss-notification-engine/" \
-  --dart-define=APP_VERSION=0.1.2
+  --dart-define=APP_VERSION=0.1.3
 ```
 
 <div align="center">

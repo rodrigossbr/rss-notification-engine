@@ -51,7 +51,7 @@ class AppConfig {
 
   static const String appVersion = String.fromEnvironment(
     'APP_VERSION',
-    defaultValue: '0.1.2',
+    defaultValue: '0.1.3',
   );
 
   static const bool _showEnvBadgeFlag = bool.fromEnvironment(
