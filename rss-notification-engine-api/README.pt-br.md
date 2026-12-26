@@ -1,44 +1,94 @@
 <div align="center">
   <img src="../docs/logo.png" alt="RSS Notification Engine" width="220" />
-  <h1>RSS Notification Engine API</h1>
+  <h1>RSS Notification Engine — API</h1>
+  <p><strong>API REST assíncrona em Java 26 + Spring Boot 4 (Arquitetura Hexagonal) com RabbitMQ (retry/DLQ), provedores 100% no MongoDB criptografados em AES-256-GCM, fallback automático e webhooks verificados</strong></p>
+
   <p><a href="./README.md">Read in English</a></p>
+
+  [![Versão](https://img.shields.io/badge/Vers%C3%A3o-0.1.0-blue?style=flat-square)](./pom.xml)
+  [![Demo Online](https://img.shields.io/badge/Demo%20Online-GitHub%20Pages-0284c7?style=flat-square&logo=githubpages)](https://rodrigossbr.github.io/rss-notification-engine/)
+  [![Swagger API](https://img.shields.io/badge/Swagger%20API-Cloud%20Run-85EA2D?style=flat-square&logo=swagger&logoColor=black)](https://rss-notification-engine-api-1000213971451.us-central1.run.app/swagger-ui.html)
+  [![Java](https://img.shields.io/badge/Java-26-orange?style=flat-square&logo=openjdk)](https://openjdk.org/)
+  [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.0.4-brightgreen?style=flat-square&logo=springboot)](https://spring.io/projects/spring-boot)
+  [![RabbitMQ](https://img.shields.io/badge/RabbitMQ-4-FF6600?style=flat-square&logo=rabbitmq&logoColor=white)](https://www.rabbitmq.com/)
+  [![MongoDB](https://img.shields.io/badge/MongoDB-8-47A248?style=flat-square&logo=mongodb&logoColor=white)](https://www.mongodb.com/)
+  [![Licença](https://img.shields.io/badge/Licen%C3%A7a-MIT-yellow.svg?style=flat-square)](../LICENSE)
 </div>
 
+---
+
 > [!WARNING]
-> **Projeto em desenvolvimento ativo (WIP):** esta API ainda está em fase de desenvolvimento e validação. Apesar de contar com testes unitários, ainda não foi testada de ponta a ponta em ambiente real/produção e pode sofrer alterações sem aviso prévio.
+> **Projeto em desenvolvimento ativo (WIP):** esta API ainda está em fase de desenvolvimento e validação e pode sofrer alterações antes da versão `1.0.0`.
 
-Backend assíncrono multi-canal e multi-provedor em **Java 26 + Spring Boot 4.0.4**.
+> [!TIP]
+> **API & Demo Online:** explore a documentação interativa em **[Swagger UI (Google Cloud Run)](https://rss-notification-engine-api-1000213971451.us-central1.run.app/swagger-ui.html)** ou utilize o painel web em **[rodrigossbr.github.io/rss-notification-engine](https://rodrigossbr.github.io/rss-notification-engine/)**.
+> *(Hospedada no Google Cloud Run com scale-to-zero; a primeira requisição após ociosidade pode levar alguns segundos para acordar.)*
 
-## Principais Recursos
+## Stack & Tecnologias
 
-- **Arquitetura Hexagonal enxuta**: domínio, validadores (`Validator<T>`), portas de saída e casos de uso desacoplados dos adaptadores de entrada/saída.
-- **Pipeline RabbitMQ completo**:
-  - Exchange principal `notification.exchange` com 4 filas dedicadas (`q.notifications.email`, `q.notifications.sms`, `q.notifications.whatsapp`, `q.notifications.push`).
-  - Retry com backoff exponencial via `notification.retry.exchange` e filas `*.retry` com TTL por mensagem.
-  - Dead Letter Exchange `notification.dlx` e filas `*.dlq` + endpoint de **replay** (`POST /v1/notifications/{id}/replay`).
-- **Multi-provedor 100% em Banco (MongoDB + AES-256-GCM)**:
-  - 9 estratégias prontas: `SMTP`, `RESEND`, `NTFY`, `FCM`, `META_WHATSAPP`, `EVOLUTION_API`, `TWILIO`, `WEBHOOK`, `MOCK`.
-  - Todas as configurações persistidas no MongoDB (`provider_configs`) com **criptografia AES-256-GCM em repouso** (`NOTIFICATION_CRYPTO_KEY`) para credenciais sensíveis e mascaramento automático nas respostas.
-  - Fallback automático ordenado por `priority`, seleção explícita por requisição (`providerCode`), endpoint de teste direto (`POST /v1/providers/{code}/test`) e seed inicial opcional em `local`/`dev` quando a coleção está vazia (`NOTIFICATION_SEED_DEFAULT_PROVIDERS=true`).
-- **Webhooks de Retorno (`/v1/webhooks/{providerCode}`)**:
-  - `GET /v1/webhooks/{providerCode}` para verificação de desafio (ex.: Meta WhatsApp `hub.verify_token` + `hub.challenge`).
-  - `POST /v1/webhooks/{providerCode}` com validação de assinatura/segredo para **Meta WhatsApp** (`X-Hub-Signature-256`), **Resend** (Svix HMAC-SHA256), **Twilio** (`X-Twilio-Signature` HMAC-SHA1 + `StatusCallback`), **Evolution API** e **Webhook** genérico, atualizando os logs para `DELIVERED`, `READ`, `BOUNCED` ou `FAILED` com histórico completo de eventos.
-- **Contrato de Entrega Focado**: as notificações recebem o conteúdo pronto (`subject` + `body`) e anexos opcionais, mantendo a renderização de templates desacoplada (ex.: via `rss-doc-generator`).
-- **Observabilidade & Segurança**: `Idempotency-Key`, `X-Request-Id` no MDC/header, `ProblemDetail` (RFC 7807), paginação via `PagedModel`, estatísticas agregadas (`/v1/notifications/stats`), Actuator e filtro opcional de API Key (`X-API-Key`).
+| Categoria | Tecnologia | Versão | Finalidade |
+| :--- | :--- | :--- | :--- |
+| **Linguagem** | Java (OpenJDK / Temurin) | `26` | Runtime com Virtual Threads habilitadas |
+| **Framework** | Spring Boot | `4.0.4` | Web, AMQP, Data MongoDB, Mail, Validation, Actuator e Docker Compose |
+| **Mensageria** | RabbitMQ (Spring AMQP) | `4` | Exchange principal, filas de retry com TTL exponencial e Dead Letter Queues |
+| **Banco de Dados** | MongoDB | `8` | `provider_configs` (UUID + segredos AES-256-GCM) e `notification_logs` |
+| **Documentação** | Springdoc OpenAPI 3 | `3.3.0` | Swagger UI (`/swagger-ui.html`) e especificação `/v3/api-docs` |
+| **Qualidade & Testes** | JUnit 5, Mockito, MockMvc, JaCoCo, Checkstyle | `0.8.15` / `3.6.0` | 44 testes unitários, relatórios HTML e Checkstyle estrito |
+
+## Endpoints
+
+### 1. Notificações (`/v1/notifications`)
+- `POST /v1/notifications` — enfileira uma notificação (`202 Accepted`; aceita header `Idempotency-Key`)
+- `POST /v1/notifications/batch` — enfileira até 100 notificações em lote (`202 Accepted`)
+- `GET /v1/notifications` — busca paginada (`PagedModel`) com filtros (`channel`, `status`, `destination`, `sendId`, `providerCode`, `from`, `to`)
+- `GET /v1/notifications/{id}` — detalha o log completo, tentativas de entrega e eventos de webhook
+- `GET /v1/notifications/send/{sendId}` — lista todas as notificações de um mesmo lote `sendId`
+- `POST /v1/notifications/{id}/replay` — reenfileira uma notificação `FAILED`, `DLQ` ou `BOUNCED` (com `overrideProviderCode` opcional)
+- `GET /v1/notifications/stats` — métricas agregadas por status, canal, provedor e últimas 24h
+
+Exemplo de payload (`POST /v1/notifications`):
+```json
+{
+  "destination": "usuario@exemplo.com",
+  "channel": "EMAIL",
+  "providerCode": "smtp-mailpit",
+  "content": {
+    "subject": "Bem-vindo!",
+    "body": "<h2>Olá!</h2><p>Sua conta foi ativada.</p>",
+    "html": true
+  },
+  "maxAttempts": 3
+}
+```
+
+### 2. Provedores (`/v1/providers`)
+- `GET /v1/providers/catalog` — canais e 9 tipos de provedores (`SMTP`, `RESEND`, `NTFY`, `FCM`, `META_WHATSAPP`, `EVOLUTION_API`, `TWILIO`, `WEBHOOK`, `MOCK`) com campos obrigatórios, opcionais, secretos e flag `webhookSupported`
+- `GET /v1/providers` — lista provedores salvos no MongoDB (segredos mascarados `****1234`, filtro opcional `?channel=...`)
+- `GET /v1/providers/{code}` — busca provedor pelo código único
+- `POST /v1/providers` — cadastra provedor (criptografa segredos em AES-256-GCM)
+- `PUT /v1/providers/{code}` — atualiza provedor (preserva segredos criptografados quando enviados mascarados ou em branco)
+- `PATCH /v1/providers/{code}/status` — habilita ou desabilita provedor
+- `DELETE /v1/providers/{code}` — remove provedor do MongoDB
+- `POST /v1/providers/{code}/test` — dispara teste síncrono direto pelo provedor
+
+### 3. Webhooks de Retorno (`/v1/webhooks/{providerCode}`)
+Isentos do filtro `X-API-Key` para que cada provedor externo autentique com sua própria assinatura/token:
+- `GET /v1/webhooks/{providerCode}` — validação de desafio (ex.: Meta WhatsApp `hub.mode=subscribe`, `hub.verify_token`, `hub.challenge`)
+- `POST /v1/webhooks/{providerCode}` — recebimento verificado de **Meta WhatsApp** (`X-Hub-Signature-256`), **Resend** (Svix HMAC-SHA256), **Twilio** (`X-Twilio-Signature` HMAC-SHA1 + `StatusCallback`), **Evolution API** e **Webhook** genérico; atualiza o status (`DELIVERED`, `READ`, `BOUNCED`, `FAILED`) sem regressão e registra o histórico em `webhookEvents`
 
 ## Profiles Disponíveis
 
-- `local` (padrão): MongoDB/RabbitMQ/Mailpit/ntfy em `localhost`, Swagger habilitado, seed inicial de provedores locais habilitado, logs DEBUG.
-- `dev`: aponta para nomes de serviços do `docker-compose.yml` com seed inicial de provedores locais habilitado.
-- `hml`: exige `MONGODB_URI`, `RABBITMQ_*` e `NOTIFICATION_CRYPTO_KEY`; desabilita seed automático e ativa `X-API-Key` por padrão.
+- `local` (padrão): sobe `infra/docker-compose.yml` (`mongodb`, `rabbitmq`, `mailpit`, `ntfy`) automaticamente via Spring Boot Docker Compose, habilita Swagger + abertura automática no navegador + seed inicial em banco vazio, logs DEBUG.
+- `dev`: aponta para os serviços do `docker-compose.yml` com seed inicial habilitado.
+- `hml`: exige `MONGODB_URI`, `RABBITMQ_URI` (ou `RABBITMQ_*`) e `NOTIFICATION_CRYPTO_KEY`; desabilita seed e ativa `X-API-Key` por padrão.
 - `test`: desabilita auto-startup dos listeners RabbitMQ e seed automático para testes automatizados.
-- `prod`: exige `MONGODB_URI`, `RABBITMQ_*` e `NOTIFICATION_CRYPTO_KEY`; Swagger e seed desabilitados, `X-API-Key` habilitado, logs otimizados.
+- `prod`: exige `MONGODB_URI`, `RABBITMQ_URI` (ou `RABBITMQ_*`) e `NOTIFICATION_CRYPTO_KEY`; Swagger e seed desabilitados por padrão, pronto para Cloud Run (`infra/cloud-run-service.yaml`).
 
 ## Executando Testes e Relatórios
 
 ```bash
-# Rodar Checkstyle + testes + gerar relatórios Surefire HTML e JaCoCo
-./mvnw test
+# Rodar Checkstyle + testes unitários + relatórios Surefire HTML e JaCoCo + empacotamento
+./mvnw verify
 
 # Rodar testes e abrir os relatórios HTML automaticamente no navegador
 ./mvnw test -Popen-reports
