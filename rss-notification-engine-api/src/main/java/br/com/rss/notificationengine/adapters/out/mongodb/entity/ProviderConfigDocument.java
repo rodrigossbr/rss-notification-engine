@@ -70,7 +70,6 @@ public class ProviderConfigDocument {
                 .priority(priority)
                 .settings(settings == null ? Map.of() : settings)
                 .description(description)
-                .source("DATABASE")
                 .createdAt(createdAt)
                 .updatedAt(updatedAt)
                 .build();

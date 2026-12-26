@@ -44,7 +44,7 @@ public class NotificationController {
     private final QueryNotificationLogUseCase queryNotificationLogUseCase;
 
     @Operation(summary = "Enviar notificação assíncrona",
-            description = "Valida, resolve template (se informado), grava log e enfileira no RabbitMQ.")
+            description = "Valida o payload, grava log de auditoria e enfileira no RabbitMQ.")
     @PostMapping
     public ResponseEntity<NotificationAcceptedResponse> send(
             @Parameter(description = "Chave opcional de idempotência para evitar duplicidade")

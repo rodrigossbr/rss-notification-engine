@@ -8,8 +8,11 @@ spring:
     password: ${RABBITMQ_PASS:rss_pass}
   docker:
     compose:
-      enabled: ${DOCKER_COMPOSE_ENABLED:false}
-      file: ../docker-compose.yml
+      enabled: ${DOCKER_COMPOSE_ENABLED:true}
+      file: infra/docker-compose.yml
+      lifecycle-management: start_and_stop
+      readiness:
+        wait: ALWAYS
 
 management:
   endpoint:
@@ -17,8 +20,14 @@ management:
       show-details: always
 
 notification:
+  cors:
+    allowed-origins:
+      - ${CORS_ALLOWED_ORIGIN:http://localhost:*}
+      - http://127.0.0.1:*
   browser:
     open-on-startup: ${OPEN_SWAGGER_ON_STARTUP:true}
+  providers:
+    seed-defaults: ${NOTIFICATION_SEED_DEFAULT_PROVIDERS:true}
 
 logging:
   level:

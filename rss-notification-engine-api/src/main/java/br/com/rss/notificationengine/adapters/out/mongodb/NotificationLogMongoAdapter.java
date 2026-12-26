@@ -52,6 +52,11 @@ public class NotificationLogMongoAdapter implements NotificationLogRepositoryPor
     }
 
     @Override
+    public Optional<NotificationLog> findByProviderMessageId(String providerMessageId) {
+        return repository.findByProviderMessageId(providerMessageId).map(NotificationLogDocument::toDomain);
+    }
+
+    @Override
     public List<NotificationLog> findBySendId(UUID sendId) {
         return repository.findBySendIdOrderByCreatedAtDesc(sendId).stream()
                 .map(NotificationLogDocument::toDomain)
@@ -114,12 +119,14 @@ public class NotificationLogMongoAdapter implements NotificationLogRepositoryPor
 
         Instant last24h = Instant.now().minus(24, ChronoUnit.HOURS);
         long sentLast24h = mongoTemplate.count(
-                Query.query(Criteria.where("status").is(NotificationStatus.SENT)
+                Query.query(Criteria.where("status")
+                        .in(NotificationStatus.SENT, NotificationStatus.DELIVERED, NotificationStatus.READ)
                         .and("createdAt").gte(last24h)),
                 NotificationLogDocument.class
         );
         long failedLast24h = mongoTemplate.count(
-                Query.query(Criteria.where("status").in(NotificationStatus.FAILED, NotificationStatus.DLQ)
+                Query.query(Criteria.where("status")
+                        .in(NotificationStatus.FAILED, NotificationStatus.DLQ, NotificationStatus.BOUNCED)
                         .and("createdAt").gte(last24h)),
                 NotificationLogDocument.class
         );

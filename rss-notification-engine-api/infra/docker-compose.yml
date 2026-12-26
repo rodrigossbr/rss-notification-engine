@@ -1,0 +1,54 @@
+name: rss-notification-engine_infra
+
+services:
+  mongodb:
+    image: mongo:8
+    container_name: rss-notification-infra-mongodb
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: rss_admin
+      MONGO_INITDB_ROOT_PASSWORD: rss_password
+      MONGO_INITDB_DATABASE: rss_notification_db
+    volumes:
+      - mongodb_infra_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    container_name: rss-notification-infra-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: rss_user
+      RABBITMQ_DEFAULT_PASS: rss_pass
+    volumes:
+      - rabbitmq_infra_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: rss-notification-infra-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  ntfy:
+    image: binwiederhier/ntfy:latest
+    container_name: rss-notification-infra-ntfy
+    command: serve
+    ports:
+      - "8090:80"
+
+volumes:
+  mongodb_infra_data:
+  rabbitmq_infra_data:

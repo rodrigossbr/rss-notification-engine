@@ -1,7 +1,6 @@
 package br.com.rss.notificationengine.core.usecase;
 
 import br.com.rss.notificationengine.adapters.out.providers.ProviderStrategyRegistry;
-import br.com.rss.notificationengine.config.NotificationProperties;
 import br.com.rss.notificationengine.core.domain.NotificationContent;
 import br.com.rss.notificationengine.core.domain.NotificationDispatchResult;
 import br.com.rss.notificationengine.core.domain.NotificationLog;
@@ -32,24 +31,15 @@ public class ManageProviderUseCase {
     private static final String MASK_PREFIX = "****";
 
     private final ProviderConfigRepositoryPort repositoryPort;
-    private final NotificationProperties properties;
     private final ProviderConfigValidator validator;
     private final ProviderStrategyRegistry strategyRegistry;
 
     public List<ProviderConfig> listEffective(NotificationChannel channel) {
-        Map<String, ProviderConfig> merged = new LinkedHashMap<>();
+        List<ProviderConfig> stored = channel == null
+                ? repositoryPort.findAll()
+                : repositoryPort.findByChannel(channel);
 
-        for (ProviderConfig propConfig : properties.toDefaultProviderConfigs()) {
-            if (propConfig.getCode() != null) {
-                merged.put(propConfig.getCode(), propConfig);
-            }
-        }
-        for (ProviderConfig dbConfig : repositoryPort.findAll()) {
-            merged.put(dbConfig.getCode(), dbConfig);
-        }
-
-        return merged.values().stream()
-                .filter(p -> channel == null || p.getChannel() == channel)
+        return stored.stream()
                 .sorted(Comparator.comparingInt(ProviderConfig::getPriority)
                         .thenComparing(ProviderConfig::getCode))
                 .toList();
@@ -94,9 +84,7 @@ public class ManageProviderUseCase {
 
     public ProviderConfig findByCode(String code) {
         String normalized = normalizeCode(code);
-        return listEffective(null).stream()
-                .filter(p -> p.getCode().equals(normalized))
-                .findFirst()
+        return repositoryPort.findByCode(normalized)
                 .orElseThrow(() -> new ResourceNotFoundException("Provedor não encontrado: " + normalized));
     }
 
@@ -111,7 +99,6 @@ public class ManageProviderUseCase {
                 .id(UUID.randomUUID())
                 .code(normalizedCode)
                 .settings(copySettings(incoming.getSettings()))
-                .source("DATABASE")
                 .createdAt(now)
                 .updatedAt(now)
                 .build();
@@ -140,7 +127,6 @@ public class ManageProviderUseCase {
                 .priority(incoming.getPriority())
                 .description(incoming.getDescription())
                 .settings(mergedSettings)
-                .source("DATABASE")
                 .createdAt(existing.getCreatedAt() != null ? existing.getCreatedAt() : now)
                 .updatedAt(now)
                 .build();
@@ -157,7 +143,6 @@ public class ManageProviderUseCase {
         ProviderConfig updated = existing.toBuilder()
                 .id(existing.getId() != null ? existing.getId() : UUID.randomUUID())
                 .enabled(enabled)
-                .source("DATABASE")
                 .createdAt(existing.getCreatedAt() != null ? existing.getCreatedAt() : now)
                 .updatedAt(now)
                 .build();
@@ -169,9 +154,7 @@ public class ManageProviderUseCase {
     public void delete(String code) {
         String normalizedCode = normalizeCode(code);
         if (!repositoryPort.existsByCode(normalizedCode)) {
-            throw new ResourceNotFoundException(
-                    "Provedor dinâmico não encontrado no banco de dados: " + normalizedCode
-            );
+            throw new ResourceNotFoundException("Provedor não encontrado: " + normalizedCode);
         }
         repositoryPort.deleteByCode(normalizedCode);
     }

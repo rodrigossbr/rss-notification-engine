@@ -12,6 +12,10 @@ management:
     health:
       show-details: always
 
+notification:
+  providers:
+    seed-defaults: ${NOTIFICATION_SEED_DEFAULT_PROVIDERS:true}
+
 logging:
   level:
     br.com.rss.notificationengine: DEBUG

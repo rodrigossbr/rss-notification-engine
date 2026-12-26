@@ -1,0 +1,79 @@
+# Manifesto de deploy da API no Google Cloud Run (Always Free Tier - us-central1)
+#
+# Pré-requisitos (novo projeto GCP: rss-notification-engine):
+#   1. Ative as APIs: Cloud Run, Artifact Registry, Cloud Build e Secret Manager
+#   2. Crie o repositório Docker:
+#        gcloud artifacts repositories create rss-apps --repository-format=docker --location=us-central1
+#   3. Crie os 3 secrets no Secret Manager (sem commitar credenciais no Git):
+#        - rss-notification-engine-mongodb-uri   (MongoDB Atlas M0 -> .../rss_notification_db?...)
+#        - rss-notification-engine-rabbitmq-uri  (CloudAMQP Little Lemur -> amqps://user:pass@host/vhost)
+#        - rss-notification-engine-crypto-key    (Chave Base64 de 32 bytes para AES-256-GCM)
+#      Conceda roles/secretmanager.secretAccessor à Compute Engine default service account.
+#   4. Faça build/deploy manual (ou via tag Git v*.*.* no GitHub Actions):
+#        gcloud builds submit ./rss-notification-engine-api \
+#          --tag us-central1-docker.pkg.dev/rss-notification-engine/rss-apps/rss-notification-engine-api:0.1.0
+#        gcloud run services replace rss-notification-engine-api/infra/cloud-run-service.yaml --region=us-central1
+#        gcloud run services add-iam-policy-binding rss-notification-engine-api \
+#          --region=us-central1 --member="allUsers" --role="roles/run.invoker"
+
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: rss-notification-engine-api
+  labels:
+    cloud.googleapis.com/location: us-central1
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: '0'
+        autoscaling.knative.dev/maxScale: '1'
+        run.googleapis.com/cpu-throttling: 'true'
+        run.googleapis.com/startup-cpu-boost: 'true'
+    spec:
+      containerConcurrency: 20
+      timeoutSeconds: 120
+      containers:
+        - name: api
+          image: us-central1-docker.pkg.dev/rss-notification-engine/rss-apps/rss-notification-engine-api:0.1.0
+          ports:
+            - name: http1
+              containerPort: 8080
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: prod
+            - name: MONGODB_URI
+              valueFrom:
+                secretKeyRef:
+                  name: rss-notification-engine-mongodb-uri
+                  key: latest
+            - name: RABBITMQ_URI
+              valueFrom:
+                secretKeyRef:
+                  name: rss-notification-engine-rabbitmq-uri
+                  key: latest
+            - name: NOTIFICATION_CRYPTO_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rss-notification-engine-crypto-key
+                  key: latest
+            - name: NOTIFICATION_API_KEY_ENABLED
+              value: 'false'
+            - name: CORS_ALLOWED_ORIGIN
+              value: https://rodrigossbr.github.io
+            - name: SWAGGER_ENABLED
+              value: 'true'
+            - name: MANAGEMENT_HEALTH_MONGO_ENABLED
+              value: 'false'
+          resources:
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 24

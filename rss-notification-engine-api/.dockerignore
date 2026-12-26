@@ -1,0 +1,7 @@
+target/
+.idea/
+*.iml
+.git/
+infra/
+README.md
+README.pt-br.md

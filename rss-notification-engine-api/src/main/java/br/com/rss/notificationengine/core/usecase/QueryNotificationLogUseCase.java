@@ -45,9 +45,11 @@ public class QueryNotificationLogUseCase {
 
     public NotificationLog replay(UUID id, String overrideProviderCode) {
         NotificationLog existing = findById(id);
-        if (existing.status() != NotificationStatus.FAILED && existing.status() != NotificationStatus.DLQ) {
+        if (existing.status() != NotificationStatus.FAILED
+                && existing.status() != NotificationStatus.DLQ
+                && existing.status() != NotificationStatus.BOUNCED) {
             throw new BusinessException(
-                    "Apenas notificações com status FAILED ou DLQ podem ser reprocessadas. Status atual: "
+                    "Apenas notificações com status FAILED, DLQ ou BOUNCED podem ser reprocessadas. Status atual: "
                             + existing.status()
             );
         }

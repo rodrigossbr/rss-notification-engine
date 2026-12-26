@@ -3,7 +3,7 @@ package br.com.rss.notificationengine.adapters.out.mongodb.entity;
 import br.com.rss.notificationengine.core.domain.DeliveryAttempt;
 import br.com.rss.notificationengine.core.domain.NotificationContent;
 import br.com.rss.notificationengine.core.domain.NotificationLog;
-import br.com.rss.notificationengine.core.domain.NotificationTemplateRef;
+import br.com.rss.notificationengine.core.domain.WebhookEvent;
 import br.com.rss.notificationengine.core.domain.enums.NotificationChannel;
 import br.com.rss.notificationengine.core.domain.enums.NotificationStatus;
 import lombok.AllArgsConstructor;
@@ -51,21 +51,25 @@ public class NotificationLogDocument {
 
     private NotificationContent content;
 
-    private NotificationTemplateRef template;
-
     @Indexed
     private NotificationStatus status;
 
     private int attemptCount;
     private int maxAttempts;
     private String lastError;
+
+    @Indexed(sparse = true)
     private String providerMessageId;
+
     private List<DeliveryAttempt> attempts;
+    private List<WebhookEvent> webhookEvents;
 
     @Indexed
     private Instant createdAt;
     private Instant updatedAt;
     private Instant sentAt;
+    private Instant deliveredAt;
+    private Instant readAt;
 
     public static NotificationLogDocument fromDomain(NotificationLog log) {
         return NotificationLogDocument.builder()
@@ -77,16 +81,18 @@ public class NotificationLogDocument {
                 .requestedProvider(log.requestedProvider())
                 .usedProvider(log.usedProvider())
                 .content(log.content())
-                .template(log.template())
                 .status(log.status())
                 .attemptCount(log.attemptCount())
                 .maxAttempts(log.maxAttempts())
                 .lastError(log.lastError())
                 .providerMessageId(log.providerMessageId())
                 .attempts(log.safeAttempts())
+                .webhookEvents(log.safeWebhookEvents())
                 .createdAt(log.createdAt())
                 .updatedAt(log.updatedAt())
                 .sentAt(log.sentAt())
+                .deliveredAt(log.deliveredAt())
+                .readAt(log.readAt())
                 .build();
     }
 
@@ -100,16 +106,18 @@ public class NotificationLogDocument {
                 .requestedProvider(requestedProvider)
                 .usedProvider(usedProvider)
                 .content(content)
-                .template(template)
                 .status(status)
                 .attemptCount(attemptCount)
                 .maxAttempts(maxAttempts)
                 .lastError(lastError)
                 .providerMessageId(providerMessageId)
                 .attempts(attempts == null ? List.of() : attempts)
+                .webhookEvents(webhookEvents == null ? List.of() : webhookEvents)
                 .createdAt(createdAt)
                 .updatedAt(updatedAt)
                 .sentAt(sentAt)
+                .deliveredAt(deliveredAt)
+                .readAt(readAt)
                 .build();
     }
 }

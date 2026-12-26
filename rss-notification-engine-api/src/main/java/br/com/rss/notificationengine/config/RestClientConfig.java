@@ -11,10 +11,10 @@ import java.time.Duration;
 public class RestClientConfig {
 
     @Bean
-    public RestClient notificationRestClient(RestClient.Builder builder) {
+    public RestClient notificationRestClient() {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofSeconds(10));
         requestFactory.setReadTimeout(Duration.ofSeconds(15));
-        return builder.requestFactory(requestFactory).build();
+        return RestClient.builder().requestFactory(requestFactory).build();
     }
 }

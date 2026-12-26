@@ -1,6 +1,8 @@
-# RSS Notification Engine API
-
-[Read in English](./README.md)
+<div align="center">
+  <img src="../docs/logo.png" alt="RSS Notification Engine" width="220" />
+  <h1>RSS Notification Engine API</h1>
+  <p><a href="./README.md">Read in English</a></p>
+</div>
 
 > [!WARNING]
 > **Projeto em desenvolvimento ativo (WIP):** esta API ainda está em fase de desenvolvimento e validação. Apesar de contar com testes unitários, ainda não foi testada de ponta a ponta em ambiente real/produção e pode sofrer alterações sem aviso prévio.
@@ -14,19 +16,23 @@ Backend assíncrono multi-canal e multi-provedor em **Java 26 + Spring Boot 4.0.
   - Exchange principal `notification.exchange` com 4 filas dedicadas (`q.notifications.email`, `q.notifications.sms`, `q.notifications.whatsapp`, `q.notifications.push`).
   - Retry com backoff exponencial via `notification.retry.exchange` e filas `*.retry` com TTL por mensagem.
   - Dead Letter Exchange `notification.dlx` e filas `*.dlq` + endpoint de **replay** (`POST /v1/notifications/{id}/replay`).
-- **Multi-provedor híbrido (YAML + MongoDB)**:
+- **Multi-provedor 100% em Banco (MongoDB + AES-256-GCM)**:
   - 9 estratégias prontas: `SMTP`, `RESEND`, `NTFY`, `FCM`, `META_WHATSAPP`, `EVOLUTION_API`, `TWILIO`, `WEBHOOK`, `MOCK`.
-  - Fallback automático ordenado por `priority`, seleção explícita por requisição (`providerCode`), mascaramento automático de credenciais e endpoint de teste direto (`POST /v1/providers/{code}/test`).
-- **Templates FreeMarker**: proteção contra SSTI (`ALLOWS_NOTHING_RESOLVER`), escape HTML automático, extração de variáveis e endpoints de preview (salvo e inline).
+  - Todas as configurações persistidas no MongoDB (`provider_configs`) com **criptografia AES-256-GCM em repouso** (`NOTIFICATION_CRYPTO_KEY`) para credenciais sensíveis e mascaramento automático nas respostas.
+  - Fallback automático ordenado por `priority`, seleção explícita por requisição (`providerCode`), endpoint de teste direto (`POST /v1/providers/{code}/test`) e seed inicial opcional em `local`/`dev` quando a coleção está vazia (`NOTIFICATION_SEED_DEFAULT_PROVIDERS=true`).
+- **Webhooks de Retorno (`/v1/webhooks/{providerCode}`)**:
+  - `GET /v1/webhooks/{providerCode}` para verificação de desafio (ex.: Meta WhatsApp `hub.verify_token` + `hub.challenge`).
+  - `POST /v1/webhooks/{providerCode}` com validação de assinatura/segredo para **Meta WhatsApp** (`X-Hub-Signature-256`), **Resend** (Svix HMAC-SHA256), **Twilio** (`X-Twilio-Signature` HMAC-SHA1 + `StatusCallback`), **Evolution API** e **Webhook** genérico, atualizando os logs para `DELIVERED`, `READ`, `BOUNCED` ou `FAILED` com histórico completo de eventos.
+- **Contrato de Entrega Focado**: as notificações recebem o conteúdo pronto (`subject` + `body`) e anexos opcionais, mantendo a renderização de templates desacoplada (ex.: via `rss-doc-generator`).
 - **Observabilidade & Segurança**: `Idempotency-Key`, `X-Request-Id` no MDC/header, `ProblemDetail` (RFC 7807), paginação via `PagedModel`, estatísticas agregadas (`/v1/notifications/stats`), Actuator e filtro opcional de API Key (`X-API-Key`).
 
 ## Profiles Disponíveis
 
-- `local` (padrão): MongoDB/RabbitMQ/Mailpit/ntfy em `localhost`, Swagger habilitado, logs DEBUG.
-- `dev`: aponta para nomes de serviços do `docker-compose.yml`.
-- `hml`: exige `MONGODB_URI`/`RABBITMQ_*` e ativa `X-API-Key` por padrão.
-- `test`: desabilita auto-startup dos listeners RabbitMQ para testes automatizados.
-- `prod`: Swagger desabilitado por padrão, `X-API-Key` habilitado, logs otimizados.
+- `local` (padrão): MongoDB/RabbitMQ/Mailpit/ntfy em `localhost`, Swagger habilitado, seed inicial de provedores locais habilitado, logs DEBUG.
+- `dev`: aponta para nomes de serviços do `docker-compose.yml` com seed inicial de provedores locais habilitado.
+- `hml`: exige `MONGODB_URI`, `RABBITMQ_*` e `NOTIFICATION_CRYPTO_KEY`; desabilita seed automático e ativa `X-API-Key` por padrão.
+- `test`: desabilita auto-startup dos listeners RabbitMQ e seed automático para testes automatizados.
+- `prod`: exige `MONGODB_URI`, `RABBITMQ_*` e `NOTIFICATION_CRYPTO_KEY`; Swagger e seed desabilitados, `X-API-Key` habilitado, logs otimizados.
 
 ## Executando Testes e Relatórios
 

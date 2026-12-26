@@ -21,7 +21,8 @@ public class OpenApiConfig {
                         .title("RSS Notification Engine API")
                         .version("v1")
                         .description("Motor assíncrono multi-canal (Email, SMS, WhatsApp e Push) e multi-provedor "
-                                + "com RabbitMQ, retry com backoff, DLQ, fallback automático e templates FreeMarker.")
+                                + "com RabbitMQ, retry com backoff, DLQ, fallback automático e provedores "
+                                + "gerenciados no MongoDB com criptografia de segredos.")
                         .contact(new Contact()
                                 .name("Rodrigo S. Santos")
                                 .email("rodrigoss.br@gmail.com")

@@ -1,25 +1,27 @@
-# RSS Notification Engine
-
-[Read in English](./README.md)
+<div align="center">
+  <img src="./docs/logo.png" alt="RSS Notification Engine" width="240" />
+  <h1>RSS Notification Engine</h1>
+  <p><a href="./README.md">Read in English</a></p>
+</div>
 
 > [!WARNING]
-> **Projeto em desenvolvimento ativo (WIP):** este repositório ainda está em fase de desenvolvimento e validação. Embora a API backend (`rss-notification-engine-api`) possua testes unitários automatizados, o fluxo completo ainda não passou por testes end-to-end em ambiente real/produção, o frontend Flutter Web (`rss-notification-engine-web`) ainda será adicionado e o projeto pode sofrer alterações sem aviso prévio.
+> **Projeto em desenvolvimento ativo (WIP):** este repositório ainda está em fase de desenvolvimento e validação. Embora a API backend (`rss-notification-engine-api`) e o painel Flutter Web (`rss-notification-engine-web`) possuam testes automatizados, o fluxo completo ainda não passou por testes end-to-end em ambiente real/produção e o projeto pode sofrer alterações sem aviso prévio.
 
-Motor centralizado e assíncrono de envio de notificações **multi-canal** (E-mail, SMS, WhatsApp e Push) e **multi-provedor**, desenvolvido com **Java 26**, **Spring Boot 4**, **Virtual Threads**, **RabbitMQ** e **MongoDB**.
+Motor centralizado e assíncrono de envio de notificações **multi-canal** (E-mail, SMS, WhatsApp e Push) e **multi-provedor**, desenvolvido com **Java 26**, **Spring Boot 4**, **Virtual Threads**, **RabbitMQ**, **MongoDB** e **Flutter Web**.
 
 ## Estrutura do Monorepo
 
 ```text
 rss-notification-engine/
 ├── rss-notification-engine-api/   # Backend API (Java 26 + Spring Boot 4 + RabbitMQ + MongoDB)
-├── rss-notification-engine-web/   # Frontend Web (planejado - Flutter Web)
+├── rss-notification-engine-web/   # Frontend Web (Flutter Web)
 ├── docker-compose.yml             # Stack local completa (MongoDB 8, RabbitMQ 4, Mailpit, ntfy e API)
 └── .env.example                   # Modelo de variáveis de ambiente
 ```
 
 ## Canais e Provedores Suportados
 
-A gestão de provedores é **híbrida** (configuração padrão via YAML/variáveis de ambiente + gestão dinâmica via API/MongoDB, com segredos mascarados), suportando escolha por requisição e **fallback automático por prioridade**:
+Todas as configurações de provedores são armazenadas **100% no MongoDB** e gerenciadas dinamicamente via API REST, com **criptografia AES-256-GCM em repouso** (`NOTIFICATION_CRYPTO_KEY`) para credenciais sensíveis, mascaramento automático nas respostas, ordenação por prioridade e **fallback automático** em caso de falha. Nos profiles `local`/`dev`, um seed opcional na inicialização cadastra provedores locais prontos para uso (`smtp-mailpit`, `ntfy-local`, `whatsapp-mock`, `sms-mock`) quando a coleção estiver vazia.
 
 | Canal | Provedores Implementados | Opções Gratuitas / Self-Hosted |
 |---|---|---|
@@ -27,6 +29,9 @@ A gestão de provedores é **híbrida** (configuração padrão via YAML/variáv
 | **PUSH** | `NTFY`, `FCM`, `WEBHOOK`, `MOCK` | **ntfy** (100% open-source no Docker `:8090` ou `ntfy.sh`), **FCM HTTP v1** (grátis ilimitado) |
 | **WHATSAPP** | `META_WHATSAPP`, `EVOLUTION_API`, `WEBHOOK`, `MOCK` | **Meta WhatsApp Cloud API** (sandbox grátis), **Evolution API** (open-source self-hosted) |
 | **SMS** | `TWILIO`, `WEBHOOK`, `MOCK` | **Twilio** (trial com crédito inicial), **Webhook** e **Mock** |
+
+> [!NOTE]
+> **Responsabilidade focada:** este serviço concentra-se exclusivamente em entrega assíncrona multi-canal, roteamento, retries, DLQ e auditoria. As notificações recebem o conteúdo pronto (`subject` + `body`) — a renderização de templates pode ser feita pelo chamador ou pelo `rss-doc-generator`.
 
 ## Subindo tudo com Docker Compose
 

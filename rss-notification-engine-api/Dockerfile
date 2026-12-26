@@ -4,11 +4,11 @@ WORKDIR /app
 
 COPY .mvn/ .mvn
 COPY mvnw pom.xml ./
-RUN ./mvnw dependency:go-offline
+RUN sed -i 's/\r$//' mvnw && chmod +x mvnw && ./mvnw dependency:go-offline --no-transfer-progress
 
 COPY config ./config
 COPY src ./src
-RUN ./mvnw clean package -DskipTests
+RUN ./mvnw clean package -DskipTests --no-transfer-progress
 
 # Estágio 2: Runtime (Execução)
 FROM eclipse-temurin:26-jre-alpine

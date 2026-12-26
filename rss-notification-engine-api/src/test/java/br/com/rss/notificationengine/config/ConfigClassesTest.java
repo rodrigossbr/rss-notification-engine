@@ -1,13 +1,23 @@
 package br.com.rss.notificationengine.config;
 
+import br.com.rss.notificationengine.core.domain.ProviderConfig;
+import br.com.rss.notificationengine.core.ports.out.ProviderConfigRepositoryPort;
+import br.com.rss.notificationengine.core.usecase.ManageProviderUseCase;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.TopicExchange;
-import org.springframework.web.client.RestClient;
+import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class ConfigClassesTest {
 
@@ -57,7 +67,7 @@ class ConfigClassesTest {
     @Test
     void shouldCreateRestClientOpenApiCorsAndBrowserLauncher() {
         RestClientConfig restConfig = new RestClientConfig();
-        assertThat(restConfig.notificationRestClient(RestClient.builder())).isNotNull();
+        assertThat(restConfig.notificationRestClient()).isNotNull();
 
         OpenApiConfig openApiConfig = new OpenApiConfig();
         assertThat(openApiConfig.notificationEngineOpenApi().getInfo().getTitle())
@@ -70,5 +80,53 @@ class ConfigClassesTest {
         props.getBrowser().setOpenOnStartup(false);
         BrowserLauncher launcher = new BrowserLauncher(props);
         assertThatCode(launcher::openSwaggerOnStartup).doesNotThrowAnyException();
+        assertThat(launcher.buildNativeOpenCommand("Windows 11", "http://localhost:8080/swagger-ui/index.html"))
+                .containsExactly("rundll32", "url.dll,FileProtocolHandler",
+                        "http://localhost:8080/swagger-ui/index.html");
+        assertThat(launcher.buildNativeOpenCommand("Mac OS X", "http://localhost:8080/swagger-ui/index.html"))
+                .containsExactly("open", "http://localhost:8080/swagger-ui/index.html");
+        assertThat(launcher.buildNativeOpenCommand("Linux", "http://localhost:8080/swagger-ui/index.html"))
+                .containsExactly("xdg-open", "http://localhost:8080/swagger-ui/index.html");
+        assertThat(launcher.buildNativeOpenCommand("UnknownOS", "http://localhost:8080/swagger-ui/index.html"))
+                .isEmpty();
+    }
+
+    @Test
+    void shouldSeedDefaultLocalProvidersOnlyWhenCollectionIsEmpty() {
+        ProviderConfigRepositoryPort repo = mock(ProviderConfigRepositoryPort.class);
+        ManageProviderUseCase manageProviderUseCase = mock(ManageProviderUseCase.class);
+        NotificationProperties props = new NotificationProperties();
+        props.getProviders().setSmtpHost("mailpit");
+        props.getProviders().setSmtpPort(1025);
+        props.getProviders().setSmtpFrom("no-reply@rss.local");
+        props.getProviders().setNtfyBaseUrl("http://ntfy:80");
+
+        LocalProviderSeedRunner runner = new LocalProviderSeedRunner(repo, manageProviderUseCase, props);
+
+        when(repo.count()).thenReturn(0L);
+        runner.run(new DefaultApplicationArguments());
+
+        ArgumentCaptor<ProviderConfig> captor = ArgumentCaptor.forClass(ProviderConfig.class);
+        verify(manageProviderUseCase, times(4)).create(captor.capture());
+        assertThat(captor.getAllValues())
+                .extracting(ProviderConfig::getCode)
+                .containsExactly("smtp-mailpit", "ntfy-local", "whatsapp-mock", "sms-mock");
+        assertThat(captor.getAllValues().getFirst().getSettings())
+                .containsEntry("host", "mailpit")
+                .containsEntry("port", "1025")
+                .containsEntry("from", "no-reply@rss.local");
+    }
+
+    @Test
+    void shouldSkipSeedWhenProvidersAlreadyExistInDatabase() {
+        ProviderConfigRepositoryPort repo = mock(ProviderConfigRepositoryPort.class);
+        ManageProviderUseCase manageProviderUseCase = mock(ManageProviderUseCase.class);
+        NotificationProperties props = new NotificationProperties();
+        LocalProviderSeedRunner runner = new LocalProviderSeedRunner(repo, manageProviderUseCase, props);
+
+        when(repo.count()).thenReturn(2L);
+        runner.run(new DefaultApplicationArguments());
+
+        verify(manageProviderUseCase, never()).create(any());
     }
 }

@@ -19,7 +19,6 @@ public record ProviderConfigResponse(
         boolean enabled,
         int priority,
         String description,
-        String source,
         Map<String, String> settings,
         Instant createdAt,
         Instant updatedAt
@@ -34,7 +33,6 @@ public record ProviderConfigResponse(
                 .enabled(config.isEnabled())
                 .priority(config.getPriority())
                 .description(config.getDescription())
-                .source(config.getSource())
                 .settings(maskedSettings)
                 .createdAt(config.getCreatedAt())
                 .updatedAt(config.getUpdatedAt())

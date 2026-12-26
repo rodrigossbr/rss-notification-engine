@@ -32,7 +32,8 @@ import java.util.List;
 @RestController
 @RequestMapping("/v1/providers")
 @RequiredArgsConstructor
-@Tag(name = "Providers", description = "Catálogo de canais/provedores e gestão dinâmica (MongoDB + YAML)")
+@Tag(name = "Providers",
+        description = "Catálogo de canais/provedores e gestão completa no MongoDB (segredos criptografados)")
 public class ProviderController {
 
     private final ManageProviderUseCase manageProviderUseCase;
@@ -44,7 +45,7 @@ public class ProviderController {
         return ResponseEntity.ok(ProviderCatalogResponse.buildDefault());
     }
 
-    @Operation(summary = "Listar provedores efetivos (MongoDB sobrepondo YAML)")
+    @Operation(summary = "Listar provedores cadastrados no MongoDB")
     @GetMapping
     public ResponseEntity<List<ProviderConfigResponse>> list(
             @RequestParam(required = false) NotificationChannel channel
@@ -61,14 +62,14 @@ public class ProviderController {
         return ResponseEntity.ok(toMaskedResponse(manageProviderUseCase.findByCode(code)));
     }
 
-    @Operation(summary = "Cadastrar novo provedor dinâmico no MongoDB")
+    @Operation(summary = "Cadastrar novo provedor no MongoDB")
     @PostMapping
     public ResponseEntity<ProviderConfigResponse> create(@RequestBody @Valid ProviderConfigRequest request) {
         ProviderConfig created = manageProviderUseCase.create(request.toDomain());
         return ResponseEntity.status(HttpStatus.CREATED).body(toMaskedResponse(created));
     }
 
-    @Operation(summary = "Atualizar provedor (cria/atualiza override no MongoDB preservando segredos mascarados)")
+    @Operation(summary = "Atualizar provedor no MongoDB (preserva segredos mascarados ou em branco)")
     @PutMapping("/{code}")
     public ResponseEntity<ProviderConfigResponse> update(
             @PathVariable String code,
@@ -88,7 +89,7 @@ public class ProviderController {
         return ResponseEntity.ok(toMaskedResponse(updated));
     }
 
-    @Operation(summary = "Remover configuração dinâmica do provedor no MongoDB")
+    @Operation(summary = "Remover provedor do MongoDB")
     @DeleteMapping("/{code}")
     public ResponseEntity<Void> delete(@PathVariable String code) {
         manageProviderUseCase.delete(code);

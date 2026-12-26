@@ -2,14 +2,23 @@ spring:
   mongodb:
     uri: ${MONGODB_URI}
   rabbitmq:
-    host: ${RABBITMQ_HOST}
+    addresses: ${RABBITMQ_URI:}
+    host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
-    username: ${RABBITMQ_USER}
-    password: ${RABBITMQ_PASS}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASS:guest}
+
+management:
+  health:
+    mongo:
+      enabled: ${MANAGEMENT_HEALTH_MONGO_ENABLED:true}
 
 notification:
   security:
     api-key-enabled: ${NOTIFICATION_API_KEY_ENABLED:true}
+    encryption-key: ${NOTIFICATION_CRYPTO_KEY}
+  providers:
+    seed-defaults: false
 
 logging:
   level:

@@ -6,7 +6,6 @@ import br.com.rss.notificationengine.core.domain.enums.NotificationStatus;
 import br.com.rss.notificationengine.core.domain.enums.ProviderType;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,9 +31,6 @@ class DomainModelsTest {
         NotificationContent content = NotificationContent.builder().body("oi").build();
         assertThat(content.safeAttachments()).isEmpty();
         assertThat(content.safeMetadata()).isEmpty();
-
-        NotificationTemplateRef ref = NotificationTemplateRef.builder().templateKey("k").build();
-        assertThat(ref.safeParams()).isEmpty();
 
         NotificationLog log = NotificationLog.builder().status(NotificationStatus.PENDING).build();
         assertThat(log.safeAttempts()).isEmpty();
@@ -69,7 +65,7 @@ class DomainModelsTest {
     }
 
     @Test
-    void shouldConvertDefaultPropertiesAndCalculateBackoff() {
+    void shouldCalculateRetryBackoffAndExposeSeedDefaults() {
         NotificationProperties props = new NotificationProperties();
         props.getRetry().setInitialDelayMs(1000L);
         props.getRetry().setMultiplier(3.0);
@@ -79,17 +75,8 @@ class DomainModelsTest {
         assertThat(props.getRetry().calculateDelayMs(2)).isEqualTo(3000L);
         assertThat(props.getRetry().calculateDelayMs(3)).isEqualTo(5000L);
 
-        NotificationProperties.DefaultProviderProperties p = new NotificationProperties.DefaultProviderProperties();
-        p.setCode(" SMTP-Local ");
-        p.setName("SMTP");
-        p.setChannel(NotificationChannel.EMAIL);
-        p.setType(ProviderType.SMTP);
-        p.setSettings(Map.of("host", "localhost"));
-        props.setProviders(List.of(p));
-
-        List<ProviderConfig> configs = props.toDefaultProviderConfigs();
-        assertThat(configs).hasSize(1);
-        assertThat(configs.getFirst().getCode()).isEqualTo("smtp-local");
-        assertThat(configs.getFirst().getSource()).isEqualTo("PROPERTIES");
+        assertThat(props.getProviders().isSeedDefaults()).isFalse();
+        assertThat(props.getProviders().getSmtpHost()).isEqualTo("localhost");
+        assertThat(props.getProviders().getSmtpPort()).isEqualTo(1025);
     }
 }

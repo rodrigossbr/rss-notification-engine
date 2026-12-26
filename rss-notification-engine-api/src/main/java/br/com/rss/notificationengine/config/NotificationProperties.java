@@ -1,17 +1,11 @@
 package br.com.rss.notificationengine.config;
 
-import br.com.rss.notificationengine.core.domain.ProviderConfig;
-import br.com.rss.notificationengine.core.domain.enums.NotificationChannel;
-import br.com.rss.notificationengine.core.domain.enums.ProviderType;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 @Getter
 @Setter
@@ -23,23 +17,7 @@ public class NotificationProperties {
     private CorsProperties cors = new CorsProperties();
     private SecurityProperties security = new SecurityProperties();
     private BrowserProperties browser = new BrowserProperties();
-    private List<DefaultProviderProperties> providers = new ArrayList<>();
-
-    public List<ProviderConfig> toDefaultProviderConfigs() {
-        return providers.stream()
-                .map(p -> ProviderConfig.builder()
-                        .code(p.getCode() == null ? null : p.getCode().trim().toLowerCase())
-                        .name(p.getName())
-                        .channel(p.getChannel())
-                        .type(p.getType())
-                        .enabled(p.isEnabled())
-                        .priority(p.getPriority())
-                        .description(p.getDescription())
-                        .settings(p.getSettings() == null ? Map.of() : new HashMap<>(p.getSettings()))
-                        .source("PROPERTIES")
-                        .build())
-                .toList();
-    }
+    private ProviderSeedProperties providers = new ProviderSeedProperties();
 
     @Getter
     @Setter
@@ -69,6 +47,7 @@ public class NotificationProperties {
         private boolean apiKeyEnabled = false;
         private String apiKeyHeader = "X-API-Key";
         private String apiKey = "";
+        private String encryptionKey = "";
     }
 
     @Getter
@@ -79,14 +58,11 @@ public class NotificationProperties {
 
     @Getter
     @Setter
-    public static class DefaultProviderProperties {
-        private String code;
-        private String name;
-        private NotificationChannel channel;
-        private ProviderType type;
-        private boolean enabled = true;
-        private int priority = 10;
-        private String description;
-        private Map<String, String> settings = new HashMap<>();
+    public static class ProviderSeedProperties {
+        private boolean seedDefaults = false;
+        private String smtpHost = "localhost";
+        private int smtpPort = 1025;
+        private String smtpFrom = "no-reply@rss-notification.local";
+        private String ntfyBaseUrl = "http://localhost:8090";
     }
 }

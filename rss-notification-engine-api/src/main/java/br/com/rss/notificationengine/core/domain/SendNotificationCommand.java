@@ -13,7 +13,6 @@ public record SendNotificationCommand(
         NotificationChannel channel,
         String providerCode,
         NotificationContent content,
-        NotificationTemplateRef template,
         Integer maxAttempts
 ) {
 }

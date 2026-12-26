@@ -18,6 +18,8 @@ public interface NotificationLogRepositoryPort {
 
     Optional<NotificationLog> findByIdempotencyKey(String idempotencyKey);
 
+    Optional<NotificationLog> findByProviderMessageId(String providerMessageId);
+
     List<NotificationLog> findBySendId(UUID sendId);
 
     Page<NotificationLog> search(NotificationSearchFilter filter, Pageable pageable);

@@ -1,25 +1,27 @@
-# RSS Notification Engine
-
-[Leia em Português (PT-BR)](./README.pt-br.md)
+<div align="center">
+  <img src="./docs/logo.png" alt="RSS Notification Engine" width="240" />
+  <h1>RSS Notification Engine</h1>
+  <p><a href="./README.pt-br.md">Leia em Português (PT-BR)</a></p>
+</div>
 
 > [!WARNING]
-> **Active development (WIP):** this repository is still under active development and validation. Although the backend API (`rss-notification-engine-api`) includes automated unit tests, the full end-to-end flow has not yet been validated in a production environment, the Flutter Web frontend (`rss-notification-engine-web`) is still planned, and breaking changes may occur without prior notice.
+> **Active development (WIP):** this repository is still under active development and validation. Although both the backend API (`rss-notification-engine-api`) and Flutter Web dashboard (`rss-notification-engine-web`) include automated tests, the full end-to-end flow has not yet been validated in a production environment and breaking changes may occur without prior notice.
 
-Asynchronous, multi-channel and multi-provider notification hub built with **Java 26**, **Spring Boot 4**, **Virtual Threads**, **RabbitMQ**, and **MongoDB**.
+Asynchronous, multi-channel and multi-provider notification hub built with **Java 26**, **Spring Boot 4**, **Virtual Threads**, **RabbitMQ**, **MongoDB**, and **Flutter Web**.
 
 ## Monorepo Structure
 
 ```text
 rss-notification-engine/
 ├── rss-notification-engine-api/   # Backend API (Java 26 + Spring Boot 4 + RabbitMQ + MongoDB)
-├── rss-notification-engine-web/   # Frontend Web App (planned - Flutter Web)
+├── rss-notification-engine-web/   # Frontend Web App (Flutter Web)
 ├── docker-compose.yml             # Full local stack (MongoDB 8, RabbitMQ 4, Mailpit, ntfy, API)
 └── .env.example                   # Environment variables template
 ```
 
 ## Supported Channels & Providers
 
-Each channel supports **multiple providers** configured via YAML/environment variables **or dynamically in MongoDB via REST API**, with priority ordering and **automatic fallback** on failure:
+All provider configurations are stored **100% in MongoDB** and managed dynamically via REST API, with **AES-256-GCM encryption at rest** (`NOTIFICATION_CRYPTO_KEY`) for secret credentials, masked values in API responses, priority ordering, and **automatic fallback** on failure. In `local`/`dev` profiles, an optional startup seed populates ready-to-use local providers (`smtp-mailpit`, `ntfy-local`, `whatsapp-mock`, `sms-mock`) when the collection is empty.
 
 | Channel | Built-in Providers | Free / Self-Hosted Option |
 |---|---|---|
@@ -27,6 +29,9 @@ Each channel supports **multiple providers** configured via YAML/environment var
 | **PUSH** | `NTFY`, `FCM`, `WEBHOOK`, `MOCK` | **ntfy** (Docker self-hosted `:8090` or `ntfy.sh`) / **FCM v1** (free unlimited) |
 | **WHATSAPP** | `META_WHATSAPP`, `EVOLUTION_API`, `WEBHOOK`, `MOCK` | **Meta Cloud API** (free sandbox) / **Evolution API** (open-source self-hosted) |
 | **SMS** | `TWILIO`, `WEBHOOK`, `MOCK` | **Twilio** (trial credits) / **Webhook** / **Mock** |
+
+> [!NOTE]
+> **Focused responsibility:** this service focuses exclusively on multi-channel asynchronous delivery, routing, retries, DLQ, and audit logs. Notifications accept ready-to-send content (`subject` + `body`) — template rendering can be handled upstream by your caller or by `rss-doc-generator`.
 
 ## Quick Start with Docker Compose
 

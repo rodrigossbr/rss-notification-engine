@@ -47,6 +47,10 @@ public class TwilioSmsProviderAdapter implements NotificationProviderStrategy {
         form.add("To", notification.destination());
         form.add("From", fromNumber);
         form.add("Body", notification.content().body());
+        String statusCallbackUrl = config.setting("statusCallbackUrl");
+        if (statusCallbackUrl != null && !statusCallbackUrl.isBlank()) {
+            form.add("StatusCallback", statusCallbackUrl.trim());
+        }
 
         try {
             Map<String, Object> response = notificationRestClient.post()

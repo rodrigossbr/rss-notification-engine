@@ -78,6 +78,8 @@ services:
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
       NTFY_BASE_URL: http://ntfy:80
+      NOTIFICATION_SEED_DEFAULT_PROVIDERS: ${NOTIFICATION_SEED_DEFAULT_PROVIDERS:-true}
+      NOTIFICATION_CRYPTO_KEY: ${NOTIFICATION_CRYPTO_KEY:-dev-only-insecure-default-key-change-in-prod}
       CORS_ALLOWED_ORIGIN: ${CORS_ALLOWED_ORIGIN:-http://localhost:4200}
 
 volumes:

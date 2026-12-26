@@ -18,5 +18,7 @@ public interface ProviderConfigRepositoryPort {
 
     List<ProviderConfig> findByChannel(NotificationChannel channel);
 
+    long count();
+
     void deleteByCode(String code);
 }

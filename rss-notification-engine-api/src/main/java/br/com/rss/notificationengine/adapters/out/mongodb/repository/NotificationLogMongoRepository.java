@@ -11,5 +11,7 @@ public interface NotificationLogMongoRepository extends MongoRepository<Notifica
 
     Optional<NotificationLogDocument> findByIdempotencyKey(String idempotencyKey);
 
+    Optional<NotificationLogDocument> findByProviderMessageId(String providerMessageId);
+
     List<NotificationLogDocument> findBySendIdOrderByCreatedAtDesc(UUID sendId);
 }

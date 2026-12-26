@@ -2,6 +2,7 @@ package br.com.rss.notificationengine.adapters.in.rest.response;
 
 import br.com.rss.notificationengine.core.domain.DeliveryAttempt;
 import br.com.rss.notificationengine.core.domain.NotificationLog;
+import br.com.rss.notificationengine.core.domain.WebhookEvent;
 import br.com.rss.notificationengine.core.domain.enums.NotificationChannel;
 import br.com.rss.notificationengine.core.domain.enums.NotificationStatus;
 import lombok.Builder;
@@ -25,16 +26,18 @@ public record NotificationLogResponse(
         boolean html,
         int attachmentsCount,
         Map<String, String> metadata,
-        String templateKey,
         NotificationStatus status,
         int attemptCount,
         int maxAttempts,
         String lastError,
         String providerMessageId,
         List<DeliveryAttempt> attempts,
+        List<WebhookEvent> webhookEvents,
         Instant createdAt,
         Instant updatedAt,
-        Instant sentAt
+        Instant sentAt,
+        Instant deliveredAt,
+        Instant readAt
 ) {
     public static NotificationLogResponse fromDomain(NotificationLog log) {
         return NotificationLogResponse.builder()
@@ -50,16 +53,18 @@ public record NotificationLogResponse(
                 .html(log.content() != null && log.content().html())
                 .attachmentsCount(log.content() != null ? log.content().safeAttachments().size() : 0)
                 .metadata(log.content() != null ? log.content().safeMetadata() : Map.of())
-                .templateKey(log.template() != null ? log.template().templateKey() : null)
                 .status(log.status())
                 .attemptCount(log.attemptCount())
                 .maxAttempts(log.maxAttempts())
                 .lastError(log.lastError())
                 .providerMessageId(log.providerMessageId())
                 .attempts(log.safeAttempts())
+                .webhookEvents(log.safeWebhookEvents())
                 .createdAt(log.createdAt())
                 .updatedAt(log.updatedAt())
                 .sentAt(log.sentAt())
+                .deliveredAt(log.deliveredAt())
+                .readAt(log.readAt())
                 .build();
     }
 }

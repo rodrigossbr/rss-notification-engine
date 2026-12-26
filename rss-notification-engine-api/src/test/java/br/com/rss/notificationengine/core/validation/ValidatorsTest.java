@@ -1,16 +1,12 @@
 package br.com.rss.notificationengine.core.validation;
 
-import br.com.rss.notificationengine.adapters.out.template.FreeMarkerTemplateEngineAdapter;
 import br.com.rss.notificationengine.core.domain.NotificationAttachment;
 import br.com.rss.notificationengine.core.domain.NotificationContent;
-import br.com.rss.notificationengine.core.domain.NotificationTemplateRef;
 import br.com.rss.notificationengine.core.domain.ProviderConfig;
 import br.com.rss.notificationengine.core.domain.SendNotificationCommand;
-import br.com.rss.notificationengine.core.domain.Template;
 import br.com.rss.notificationengine.core.domain.enums.NotificationChannel;
 import br.com.rss.notificationengine.core.domain.enums.ProviderType;
 import br.com.rss.notificationengine.core.exception.BusinessException;
-import br.com.rss.notificationengine.core.exception.TemplateProcessingException;
 import org.junit.jupiter.api.Test;
 
 import java.util.Base64;
@@ -23,7 +19,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ValidatorsTest {
 
     private final SendNotificationValidator sendValidator = new SendNotificationValidator();
-    private final TemplateValidator templateValidator = new TemplateValidator(new FreeMarkerTemplateEngineAdapter());
     private final ProviderConfigValidator providerValidator = new ProviderConfigValidator();
 
     @Test
@@ -46,7 +41,7 @@ class ValidatorsTest {
         SendNotificationCommand validSms = SendNotificationCommand.builder()
                 .channel(NotificationChannel.SMS)
                 .destination("+5551999999999")
-                .template(NotificationTemplateRef.builder().templateKey("otp").build())
+                .content(NotificationContent.builder().body("Código 123456").build())
                 .build();
         assertThatCode(() -> sendValidator.validate(validSms)).doesNotThrowAnyException();
 
@@ -114,30 +109,6 @@ class ValidatorsTest {
                 .content(NotificationContent.builder().body("hi").build())
                 .maxAttempts(11)
                 .build())).isInstanceOf(BusinessException.class);
-    }
-
-    @Test
-    void shouldValidateTemplates() {
-        Template valid = Template.builder()
-                .templateKey("welcome-email")
-                .name("Welcome")
-                .channel(NotificationChannel.EMAIL)
-                .subjectTemplate("Hi ${name}")
-                .bodyTemplate("<p>Hello ${name}</p>")
-                .build();
-        assertThatCode(() -> templateValidator.validate(valid)).doesNotThrowAnyException();
-
-        assertThatThrownBy(() -> templateValidator.validate(null)).isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> templateValidator.validate(valid.toBuilder().templateKey("a").build()))
-                .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> templateValidator.validate(valid.toBuilder().name(" ").build()))
-                .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> templateValidator.validate(valid.toBuilder().channel(null).build()))
-                .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> templateValidator.validate(valid.toBuilder().bodyTemplate(" ").build()))
-                .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> templateValidator.validate(valid.toBuilder().bodyTemplate("${broken").build()))
-                .isInstanceOf(TemplateProcessingException.class);
     }
 
     @Test

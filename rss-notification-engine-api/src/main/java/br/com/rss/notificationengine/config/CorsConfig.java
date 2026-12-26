@@ -15,7 +15,7 @@ public class CorsConfig implements WebMvcConfigurer {
     public void addCorsMappings(CorsRegistry registry) {
         NotificationProperties.CorsProperties cors = properties.getCors();
         registry.addMapping("/**")
-                .allowedOrigins(cors.getAllowedOrigins().toArray(String[]::new))
+                .allowedOriginPatterns(cors.getAllowedOrigins().toArray(String[]::new))
                 .allowedMethods(cors.getAllowedMethods().toArray(String[]::new))
                 .allowedHeaders(cors.getAllowedHeaders().toArray(String[]::new))
                 .exposedHeaders("X-Request-Id");

@@ -4,7 +4,7 @@ import br.com.rss.notificationengine.core.exception.BusinessException;
 import br.com.rss.notificationengine.core.exception.DuplicateResourceException;
 import br.com.rss.notificationengine.core.exception.ProviderDeliveryException;
 import br.com.rss.notificationengine.core.exception.ResourceNotFoundException;
-import br.com.rss.notificationengine.core.exception.TemplateProcessingException;
+import br.com.rss.notificationengine.core.exception.WebhookAuthenticationException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
@@ -36,8 +36,13 @@ public class GlobalExceptionHandler {
         return buildProblem(HttpStatus.CONFLICT, "Recurso duplicado", ex.getMessage(), request);
     }
 
-    @ExceptionHandler({BusinessException.class, TemplateProcessingException.class})
-    public ProblemDetail handleBusiness(RuntimeException ex, HttpServletRequest request) {
+    @ExceptionHandler(WebhookAuthenticationException.class)
+    public ProblemDetail handleWebhookAuth(WebhookAuthenticationException ex, HttpServletRequest request) {
+        return buildProblem(HttpStatus.UNAUTHORIZED, "Assinatura de webhook inválida", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(BusinessException.class)
+    public ProblemDetail handleBusiness(BusinessException ex, HttpServletRequest request) {
         return buildProblem(HttpStatus.UNPROCESSABLE_CONTENT, "Erro de negócio", ex.getMessage(), request);
     }
 

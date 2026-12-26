@@ -6,6 +6,9 @@ public enum NotificationStatus {
     PROCESSING,
     RETRYING,
     SENT,
+    DELIVERED,
+    READ,
+    BOUNCED,
     FAILED,
     DLQ
 }

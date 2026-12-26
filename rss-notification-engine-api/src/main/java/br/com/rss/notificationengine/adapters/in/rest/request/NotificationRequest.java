@@ -2,7 +2,6 @@ package br.com.rss.notificationengine.adapters.in.rest.request;
 
 import br.com.rss.notificationengine.core.domain.NotificationAttachment;
 import br.com.rss.notificationengine.core.domain.NotificationContent;
-import br.com.rss.notificationengine.core.domain.NotificationTemplateRef;
 import br.com.rss.notificationengine.core.domain.SendNotificationCommand;
 import br.com.rss.notificationengine.core.domain.enums.NotificationChannel;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -38,12 +37,9 @@ public record NotificationRequest(
         String providerCode,
 
         @Valid
-        @Schema(description = "Conteúdo da mensagem (obrigatório quando não usar template)")
+        @NotNull(message = "O conteúdo da mensagem é obrigatório")
+        @Schema(description = "Conteúdo da mensagem (assunto, corpo texto/HTML, anexos e metadados)")
         NotificationContentRequest content,
-
-        @Valid
-        @Schema(description = "Referência a um template cadastrado (opcional)")
-        NotificationTemplateRequest template,
 
         @Min(value = 1, message = "maxAttempts mínimo é 1")
         @Max(value = 10, message = "maxAttempts máximo é 10")
@@ -69,11 +65,6 @@ public record NotificationRequest(
                 .metadata(content.metadata() == null ? Map.of() : content.metadata())
                 .build();
 
-        NotificationTemplateRef domainTemplate = template == null ? null : NotificationTemplateRef.builder()
-                .templateKey(template.templateKey())
-                .params(template.params() == null ? Map.of() : template.params())
-                .build();
-
         return SendNotificationCommand.builder()
                 .sendId(sendId)
                 .idempotencyKey(effectiveIdempotency)
@@ -81,7 +72,6 @@ public record NotificationRequest(
                 .channel(channel)
                 .providerCode(providerCode)
                 .content(domainContent)
-                .template(domainTemplate)
                 .maxAttempts(maxAttempts)
                 .build();
     }
@@ -91,7 +81,8 @@ public record NotificationRequest(
             @Schema(description = "Assunto/título (usado em EMAIL e PUSH)", example = "Bem-vindo!")
             String subject,
 
-            @Schema(description = "Corpo da mensagem (pode ser omitido ao usar template)",
+            @NotBlank(message = "O corpo da mensagem é obrigatório")
+            @Schema(description = "Corpo da mensagem (texto puro ou HTML pronto)",
                     example = "Olá! Sua conta foi ativada com sucesso.")
             String body,
 
@@ -118,17 +109,6 @@ public record NotificationRequest(
 
             @NotBlank(message = "contentBase64 do anexo é obrigatório")
             String contentBase64
-    ) {
-    }
-
-    @Schema(name = "NotificationTemplateRequest", description = "Dados do template FreeMarker")
-    public record NotificationTemplateRequest(
-            @NotBlank(message = "templateKey é obrigatória")
-            @Schema(example = "welcome-email")
-            String templateKey,
-
-            @Schema(description = "Variáveis para preenchimento do template")
-            Map<String, Object> params
     ) {
     }
 }

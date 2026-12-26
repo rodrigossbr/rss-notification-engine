@@ -32,7 +32,7 @@ public class SendNotificationValidator implements Validator<SendNotificationComm
             throw new BusinessException("O canal de notificação é obrigatório.");
         }
         validateDestination(command.channel(), command.destination());
-        validateContentOrTemplate(command);
+        validateContent(command.content());
         validateAttachments(command.channel(), command.content());
         if (command.maxAttempts() != null && (command.maxAttempts() < 1 || command.maxAttempts() > 10)) {
             throw new BusinessException("maxAttempts deve estar entre 1 e 10.");
@@ -67,18 +67,9 @@ public class SendNotificationValidator implements Validator<SendNotificationComm
         }
     }
 
-    private void validateContentOrTemplate(SendNotificationCommand command) {
-        boolean hasTemplate = command.template() != null
-                && command.template().templateKey() != null
-                && !command.template().templateKey().isBlank();
-        boolean hasBody = command.content() != null
-                && command.content().body() != null
-                && !command.content().body().isBlank();
-
-        if (!hasTemplate && !hasBody) {
-            throw new BusinessException(
-                    "Informe o corpo da mensagem (content.body) ou a chave de um template (template.templateKey)."
-            );
+    private void validateContent(NotificationContent content) {
+        if (content == null || content.body() == null || content.body().isBlank()) {
+            throw new BusinessException("O corpo da mensagem (content.body) é obrigatório.");
         }
     }
 

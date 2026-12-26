@@ -26,7 +26,6 @@ public class ProviderConfig {
     private int priority;
     private Map<String, String> settings;
     private String description;
-    private String source;
     private Instant createdAt;
     private Instant updatedAt;
 

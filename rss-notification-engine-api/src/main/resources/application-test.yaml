@@ -18,3 +18,6 @@ notification:
     open-on-startup: false
   security:
     api-key-enabled: false
+    encryption-key: test-only-encryption-key-for-unit-tests
+  providers:
+    seed-defaults: false

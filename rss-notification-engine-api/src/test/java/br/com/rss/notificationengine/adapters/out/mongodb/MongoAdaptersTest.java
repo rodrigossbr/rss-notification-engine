@@ -2,22 +2,21 @@ package br.com.rss.notificationengine.adapters.out.mongodb;
 
 import br.com.rss.notificationengine.adapters.out.mongodb.entity.NotificationLogDocument;
 import br.com.rss.notificationengine.adapters.out.mongodb.entity.ProviderConfigDocument;
-import br.com.rss.notificationengine.adapters.out.mongodb.entity.TemplateDocument;
 import br.com.rss.notificationengine.adapters.out.mongodb.repository.NotificationLogMongoRepository;
 import br.com.rss.notificationengine.adapters.out.mongodb.repository.ProviderConfigMongoRepository;
-import br.com.rss.notificationengine.adapters.out.mongodb.repository.TemplateMongoRepository;
+import br.com.rss.notificationengine.adapters.out.security.AesGcmSecretCryptoAdapter;
+import br.com.rss.notificationengine.config.NotificationProperties;
 import br.com.rss.notificationengine.core.domain.NotificationContent;
 import br.com.rss.notificationengine.core.domain.NotificationLog;
 import br.com.rss.notificationengine.core.domain.NotificationSearchFilter;
 import br.com.rss.notificationengine.core.domain.NotificationStats;
 import br.com.rss.notificationengine.core.domain.ProviderConfig;
-import br.com.rss.notificationengine.core.domain.Template;
-import br.com.rss.notificationengine.core.domain.TemplateSearchFilter;
 import br.com.rss.notificationengine.core.domain.enums.NotificationChannel;
 import br.com.rss.notificationengine.core.domain.enums.NotificationStatus;
 import br.com.rss.notificationengine.core.domain.enums.ProviderType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
@@ -42,8 +41,6 @@ class MongoAdaptersTest {
 
     @Mock
     private NotificationLogMongoRepository logRepo;
-    @Mock
-    private TemplateMongoRepository templateRepo;
     @Mock
     private ProviderConfigMongoRepository providerRepo;
     @Mock
@@ -73,7 +70,7 @@ class MongoAdaptersTest {
         when(mongoTemplate.count(any(Query.class), eq(NotificationLogDocument.class))).thenReturn(2L);
         when(mongoTemplate.find(any(Query.class), eq(NotificationLogDocument.class))).thenReturn(List.of(doc));
         when(mongoTemplate.findDistinct(any(Query.class), eq("usedProvider"),
-                eq(NotificationLogDocument.class), eq(String.class))).thenReturn(List.of("smtp-default"));
+                eq(NotificationLogDocument.class), eq(String.class))).thenReturn(List.of("smtp-mailpit"));
 
         assertThat(adapter.save(log).id()).isEqualTo(id);
         assertThat(adapter.findById(id)).isPresent();
@@ -85,7 +82,7 @@ class MongoAdaptersTest {
                 .destination("a@b")
                 .channel(NotificationChannel.EMAIL)
                 .status(NotificationStatus.SENT)
-                .providerCode("smtp-default")
+                .providerCode("smtp-mailpit")
                 .from(Instant.now().minusSeconds(60))
                 .to(Instant.now())
                 .build();
@@ -95,64 +92,50 @@ class MongoAdaptersTest {
 
         NotificationStats stats = adapter.getStats();
         assertThat(stats.total()).isEqualTo(2L);
-        assertThat(stats.byProvider()).containsKey("smtp-default");
+        assertThat(stats.byProvider()).containsKey("smtp-mailpit");
     }
 
     @Test
-    void shouldPersistAndSearchTemplatesAndProviders() {
-        TemplateMongoAdapter templateAdapter = new TemplateMongoAdapter(templateRepo, mongoTemplate);
-        UUID tid = UUID.randomUUID();
-        Template tpl = Template.builder()
-                .id(tid)
-                .templateKey("welcome")
-                .name("Welcome")
-                .channel(NotificationChannel.EMAIL)
-                .bodyTemplate("Hi")
-                .active(true)
-                .build();
-        TemplateDocument tDoc = TemplateDocument.fromDomain(tpl);
+    void shouldPersistProvidersEncryptingSecretsAtRestAndDecryptingOnRead() {
+        NotificationProperties props = new NotificationProperties();
+        props.getSecurity().setEncryptionKey("mongo-adapter-test-key");
+        AesGcmSecretCryptoAdapter crypto = new AesGcmSecretCryptoAdapter(props);
+        ProviderConfigMongoAdapter providerAdapter = new ProviderConfigMongoAdapter(providerRepo, crypto);
 
-        when(templateRepo.save(any())).thenReturn(tDoc);
-        when(templateRepo.findById(tid)).thenReturn(Optional.of(tDoc));
-        when(templateRepo.findByTemplateKey("welcome")).thenReturn(Optional.of(tDoc));
-        when(templateRepo.existsByTemplateKey("welcome")).thenReturn(true);
-        when(mongoTemplate.count(any(Query.class), eq(TemplateDocument.class))).thenReturn(1L);
-        when(mongoTemplate.find(any(Query.class), eq(TemplateDocument.class))).thenReturn(List.of(tDoc));
-
-        assertThat(templateAdapter.save(tpl).getTemplateKey()).isEqualTo("welcome");
-        assertThat(templateAdapter.findById(tid)).isPresent();
-        assertThat(templateAdapter.findByTemplateKey("welcome")).isPresent();
-        assertThat(templateAdapter.existsByTemplateKey("welcome")).isTrue();
-        assertThat(templateAdapter.search(
-                TemplateSearchFilter.builder().search("wel").channel(NotificationChannel.EMAIL).active(true).build(),
-                PageRequest.of(0, 10)
-        ).getContent()).hasSize(1);
-        templateAdapter.deleteByTemplateKey("welcome");
-        verify(templateRepo).deleteByTemplateKey("welcome");
-
-        ProviderConfigMongoAdapter providerAdapter = new ProviderConfigMongoAdapter(providerRepo);
         ProviderConfig cfg = ProviderConfig.builder()
                 .id(UUID.randomUUID())
-                .code("smtp-1")
-                .name("SMTP")
+                .code("resend-1")
+                .name("Resend")
                 .channel(NotificationChannel.EMAIL)
-                .type(ProviderType.SMTP)
-                .settings(Map.of("host", "localhost"))
+                .type(ProviderType.RESEND)
+                .settings(Map.of("apiKey", "re_live_secret_9999", "from", "hi@rss.dev"))
                 .build();
-        ProviderConfigDocument pDoc = ProviderConfigDocument.fromDomain(cfg);
 
-        when(providerRepo.save(any())).thenReturn(pDoc);
-        when(providerRepo.findByCode("smtp-1")).thenReturn(Optional.of(pDoc));
-        when(providerRepo.existsByCode("smtp-1")).thenReturn(true);
-        when(providerRepo.findAll()).thenReturn(List.of(pDoc));
-        when(providerRepo.findByChannel(NotificationChannel.EMAIL)).thenReturn(List.of(pDoc));
+        when(providerRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        ProviderConfig saved = providerAdapter.save(cfg);
 
-        assertThat(providerAdapter.save(cfg).getCode()).isEqualTo("smtp-1");
-        assertThat(providerAdapter.findByCode("smtp-1")).isPresent();
-        assertThat(providerAdapter.existsByCode("smtp-1")).isTrue();
+        ArgumentCaptor<ProviderConfigDocument> captor = ArgumentCaptor.forClass(ProviderConfigDocument.class);
+        verify(providerRepo).save(captor.capture());
+        ProviderConfigDocument storedDoc = captor.getValue();
+        assertThat(storedDoc.getSettings().get("apiKey")).startsWith(AesGcmSecretCryptoAdapter.ENCRYPTED_PREFIX);
+        assertThat(storedDoc.getSettings().get("apiKey")).doesNotContain("re_live_secret_9999");
+        assertThat(storedDoc.getSettings().get("from")).isEqualTo("hi@rss.dev");
+        assertThat(saved.setting("apiKey")).isEqualTo("re_live_secret_9999");
+
+        when(providerRepo.findByCode("resend-1")).thenReturn(Optional.of(storedDoc));
+        when(providerRepo.existsByCode("resend-1")).thenReturn(true);
+        when(providerRepo.findAll()).thenReturn(List.of(storedDoc));
+        when(providerRepo.findByChannel(NotificationChannel.EMAIL)).thenReturn(List.of(storedDoc));
+        when(providerRepo.count()).thenReturn(1L);
+
+        assertThat(providerAdapter.findByCode("resend-1")).get()
+                .extracting(p -> p.setting("apiKey"))
+                .isEqualTo("re_live_secret_9999");
+        assertThat(providerAdapter.existsByCode("resend-1")).isTrue();
         assertThat(providerAdapter.findAll()).hasSize(1);
         assertThat(providerAdapter.findByChannel(NotificationChannel.EMAIL)).hasSize(1);
-        providerAdapter.deleteByCode("smtp-1");
-        verify(providerRepo).deleteByCode("smtp-1");
+        assertThat(providerAdapter.count()).isEqualTo(1L);
+        providerAdapter.deleteByCode("resend-1");
+        verify(providerRepo).deleteByCode("resend-1");
     }
 }

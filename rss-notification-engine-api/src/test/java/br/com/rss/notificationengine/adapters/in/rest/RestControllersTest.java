@@ -2,7 +2,6 @@ package br.com.rss.notificationengine.adapters.in.rest;
 
 import br.com.rss.notificationengine.adapters.in.rest.controllers.NotificationController;
 import br.com.rss.notificationengine.adapters.in.rest.controllers.ProviderController;
-import br.com.rss.notificationengine.adapters.in.rest.controllers.TemplateController;
 import br.com.rss.notificationengine.adapters.in.rest.filters.ApiKeyAuthFilter;
 import br.com.rss.notificationengine.adapters.in.rest.filters.RequestCorrelationFilter;
 import br.com.rss.notificationengine.adapters.in.rest.handlers.GlobalExceptionHandler;
@@ -12,8 +11,6 @@ import br.com.rss.notificationengine.core.domain.NotificationDispatchResult;
 import br.com.rss.notificationengine.core.domain.NotificationLog;
 import br.com.rss.notificationengine.core.domain.NotificationStats;
 import br.com.rss.notificationengine.core.domain.ProviderConfig;
-import br.com.rss.notificationengine.core.domain.Template;
-import br.com.rss.notificationengine.core.domain.TemplatePreviewResult;
 import br.com.rss.notificationengine.core.domain.enums.NotificationChannel;
 import br.com.rss.notificationengine.core.domain.enums.NotificationStatus;
 import br.com.rss.notificationengine.core.domain.enums.ProviderType;
@@ -22,7 +19,6 @@ import br.com.rss.notificationengine.core.exception.DuplicateResourceException;
 import br.com.rss.notificationengine.core.exception.ProviderDeliveryException;
 import br.com.rss.notificationengine.core.exception.ResourceNotFoundException;
 import br.com.rss.notificationengine.core.usecase.ManageProviderUseCase;
-import br.com.rss.notificationengine.core.usecase.ManageTemplateUseCase;
 import br.com.rss.notificationengine.core.usecase.QueryNotificationLogUseCase;
 import br.com.rss.notificationengine.core.usecase.SendNotificationUseCase;
 import jakarta.servlet.FilterChain;
@@ -68,8 +64,6 @@ class RestControllersTest {
     @Mock
     private QueryNotificationLogUseCase queryUseCase;
     @Mock
-    private ManageTemplateUseCase templateUseCase;
-    @Mock
     private ManageProviderUseCase providerUseCase;
 
     private MockMvc mockMvc;
@@ -79,7 +73,6 @@ class RestControllersTest {
         mockMvc = MockMvcBuilders
                 .standaloneSetup(
                         new NotificationController(sendUseCase, queryUseCase),
-                        new TemplateController(templateUseCase),
                         new ProviderController(providerUseCase)
                 )
                 .setControllerAdvice(new GlobalExceptionHandler())
@@ -109,7 +102,7 @@ class RestControllersTest {
         when(queryUseCase.replay(eq(id), any())).thenReturn(saved);
         when(queryUseCase.getStats()).thenReturn(NotificationStats.builder()
                 .total(5).byStatus(Map.of("SENT", 5L)).byChannel(Map.of("EMAIL", 5L))
-                .byProvider(Map.of("smtp-default", 5L)).sentLast24Hours(5).failedLast24Hours(0).build());
+                .byProvider(Map.of("smtp-mailpit", 5L)).sentLast24Hours(5).failedLast24Hours(0).build());
 
         mockMvc.perform(post("/v1/notifications")
                         .header("Idempotency-Key", "idem-1")
@@ -159,75 +152,6 @@ class RestControllersTest {
     }
 
     @Test
-    void shouldHandleTemplateEndpoints() throws Exception {
-        Template tpl = Template.builder()
-                .id(UUID.randomUUID())
-                .templateKey("welcome")
-                .name("Welcome")
-                .channel(NotificationChannel.EMAIL)
-                .subjectTemplate("Hi ${name}")
-                .bodyTemplate("Hello ${name}")
-                .active(true)
-                .variables(List.of("name"))
-                .build();
-
-        when(templateUseCase.search(any(), any())).thenReturn(new PageImpl<>(List.of(tpl)));
-        when(templateUseCase.findByKey("welcome")).thenReturn(tpl);
-        when(templateUseCase.create(any())).thenReturn(tpl);
-        when(templateUseCase.update(eq("welcome"), any())).thenReturn(tpl);
-        when(templateUseCase.previewByKey(eq("welcome"), any())).thenReturn(TemplatePreviewResult.builder()
-                .renderedSubject("Hi Ana").renderedBody("Hello Ana")
-                .extractedVariables(List.of("name")).missingVariables(List.of()).build());
-        when(templateUseCase.previewInline(any(), any(), eq(false), any())).thenReturn(TemplatePreviewResult.builder()
-                .renderedBody("Hello Ana").extractedVariables(List.of("name")).missingVariables(List.of()).build());
-
-        mockMvc.perform(get("/v1/templates"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].templateKey").value("welcome"));
-
-        mockMvc.perform(get("/v1/templates/welcome"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("Welcome"));
-
-        mockMvc.perform(post("/v1/templates")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "templateKey": "welcome",
-                                  "name": "Welcome",
-                                  "channel": "EMAIL",
-                                  "bodyTemplate": "Hello ${name}"
-                                }
-                                """))
-                .andExpect(status().isCreated());
-
-        mockMvc.perform(put("/v1/templates/welcome")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "name": "Welcome",
-                                  "channel": "EMAIL",
-                                  "bodyTemplate": "Hello ${name}"
-                                }
-                                """))
-                .andExpect(status().isOk());
-
-        mockMvc.perform(post("/v1/templates/welcome/preview")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"Ana\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.renderedBody").value("Hello Ana"));
-
-        mockMvc.perform(post("/v1/templates/preview")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"bodyTemplate\":\"Hello ${name}\",\"params\":{\"name\":\"Ana\"}}"))
-                .andExpect(status().isOk());
-
-        mockMvc.perform(delete("/v1/templates/welcome"))
-                .andExpect(status().isNoContent());
-    }
-
-    @Test
     void shouldHandleProviderEndpoints() throws Exception {
         ProviderConfig cfg = ProviderConfig.builder()
                 .id(UUID.randomUUID())
@@ -237,7 +161,6 @@ class RestControllersTest {
                 .type(ProviderType.RESEND)
                 .enabled(true)
                 .priority(10)
-                .source("DATABASE")
                 .settings(Map.of("apiKey", "re_123456", "from", "hi@rss.dev"))
                 .build();
 
@@ -310,17 +233,17 @@ class RestControllersTest {
 
     @Test
     void shouldTranslateExceptionsToProblemDetail() throws Exception {
-        when(templateUseCase.findByKey("404")).thenThrow(new ResourceNotFoundException("Not found"));
-        mockMvc.perform(get("/v1/templates/404"))
+        when(providerUseCase.findByCode("404")).thenThrow(new ResourceNotFoundException("Not found"));
+        mockMvc.perform(get("/v1/providers/404"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.title").value("Recurso não encontrado"));
 
-        when(templateUseCase.findByKey("409")).thenThrow(new DuplicateResourceException("Exists"));
-        mockMvc.perform(get("/v1/templates/409"))
+        when(providerUseCase.findByCode("409")).thenThrow(new DuplicateResourceException("Exists"));
+        mockMvc.perform(get("/v1/providers/409"))
                 .andExpect(status().isConflict());
 
-        when(templateUseCase.findByKey("422")).thenThrow(new BusinessException("Invalid"));
-        mockMvc.perform(get("/v1/templates/422"))
+        when(providerUseCase.findByCode("422")).thenThrow(new BusinessException("Invalid"));
+        mockMvc.perform(get("/v1/providers/422"))
                 .andExpect(status().isUnprocessableContent());
 
         when(providerUseCase.findByCode("502"))
@@ -329,15 +252,16 @@ class RestControllersTest {
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.providerCode").value("502"));
 
-        when(templateUseCase.findByKey("500")).thenThrow(new RuntimeException("Boom"));
-        mockMvc.perform(get("/v1/templates/500"))
+        when(providerUseCase.findByCode("500")).thenThrow(new RuntimeException("Boom"));
+        mockMvc.perform(get("/v1/providers/500"))
                 .andExpect(status().isInternalServerError());
 
         mockMvc.perform(post("/v1/notifications")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.destination").exists());
+                .andExpect(jsonPath("$.errors.destination").exists())
+                .andExpect(jsonPath("$.errors.content").exists());
 
         mockMvc.perform(post("/v1/notifications")
                         .contentType(MediaType.APPLICATION_JSON)

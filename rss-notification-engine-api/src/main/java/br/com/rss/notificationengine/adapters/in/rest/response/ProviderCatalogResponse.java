@@ -31,7 +31,9 @@ public record ProviderCatalogResponse(
                         t.getSupportedChannels(),
                         t.getFreeTierInfo(),
                         t.isSelfHostedCapable(),
+                        t.isWebhookSupported(),
                         t.getRequiredSettings(),
+                        t.getOptionalSettings(),
                         t.getSecretSettings()
                 ))
                 .toList();
@@ -54,7 +56,9 @@ public record ProviderCatalogResponse(
             Set<NotificationChannel> supportedChannels,
             String freeTierInfo,
             boolean selfHostedCapable,
+            boolean webhookSupported,
             List<String> requiredSettings,
+            List<String> optionalSettings,
             List<String> secretSettings
     ) {
     }
