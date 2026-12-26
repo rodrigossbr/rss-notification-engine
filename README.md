@@ -49,7 +49,7 @@ flowchart LR
 | Module | Responsibility | Key Features | Documentation |
 | :--- | :--- | :--- | :--- |
 | [`rss-notification-engine-api`](./rss-notification-engine-api) | REST API + Async Workers | Hexagonal Architecture, RabbitMQ main/retry/DLQ pipeline, 9 provider strategies, AES-256-GCM secret encryption in MongoDB, inbound webhooks (`/v1/webhooks/{code}`), idempotency, OpenAPI/Swagger | [API README](./rss-notification-engine-api/README.md) |
-| [`rss-notification-engine-web`](./rss-notification-engine-web) | Web Dashboard (SPA) | Flutter Web + Material 3 (`material_ui`), dark (default) / light theme, live KPI stats, single & batch dispatch, catalog-driven provider CRUD with copyable webhook URLs, logs & replay timeline, 5 environment JSON profiles | [Web README](./rss-notification-engine-web/README.md) |
+| [`rss-notification-engine-web`](./rss-notification-engine-web) | Web Dashboard (SPA) | Flutter Web + Material 3 (`material_ui`), dark (default) / light theme, live KPI stats, unified `InputChip` single/batch dispatch, multi-file attachments, catalog-driven provider CRUD with copyable webhook URLs, logs & replay timeline, 6 environment JSON profiles | [Web README](./rss-notification-engine-web/README.md) |
 | [`docker-compose.yml`](./docker-compose.yml) | Full-Stack Local Stack | Runs `mongodb`, `rabbitmq`, `mailpit`, `ntfy`, and `api` with healthchecks and persistent volumes | — |
 
 ```text
@@ -74,7 +74,7 @@ rss-notification-engine/
 | **Backend** | Java, Spring Boot, Virtual Threads, Spring AMQP (RabbitMQ), Spring Data MongoDB, Bean Validation, Springdoc OpenAPI, Actuator | Java 26 / Spring Boot 4.0.4 |
 | **Frontend** | Flutter Web, Dart, Material 3 (`material_ui`), `http`, `intl`, `shared_preferences`, native `--dart-define-from-file` environments | Flutter 3.50 / Dart 3.14 |
 | **Security & Messaging** | AES-256-GCM secret encryption at rest (`NOTIFICATION_CRYPTO_KEY`), HMAC-SHA256 / Svix / HMAC-SHA1 webhook signature verification, `Idempotency-Key`, optional `X-API-Key` | RabbitMQ 4 / MongoDB 8 |
-| **Quality & Testing** | JUnit 5, Mockito, MockMvc, JaCoCo 0.8.15, Checkstyle strict (API) • `flutter analyze` + `flutter test` unit & widget tests (Web) | 44 API tests • 6 Web tests |
+| **Quality & Testing** | JUnit 5, Mockito, MockMvc, JaCoCo 0.8.15, Checkstyle strict (API) • `flutter analyze` + `flutter test --coverage` + HTML report (Web) | 48 API tests (98.4% lines) • 23 Web tests (91.5% lines) |
 | **Infra & Cloud** | Docker Multi-stage, Docker Compose, Spring Boot Docker Compose (`local`), Google Cloud Run, MongoDB Atlas M0, CloudAMQP, GitHub Pages | Free Tier Ready |
 
 ---
