@@ -66,6 +66,7 @@ class MongoAdaptersTest {
         when(logRepo.save(any())).thenReturn(doc);
         when(logRepo.findById(id)).thenReturn(Optional.of(doc));
         when(logRepo.findByIdempotencyKey("k1")).thenReturn(Optional.of(doc));
+        when(logRepo.findByProviderMessageId("msg-1")).thenReturn(Optional.of(doc));
         when(logRepo.findBySendIdOrderByCreatedAtDesc(sendId)).thenReturn(List.of(doc));
         when(mongoTemplate.count(any(Query.class), eq(NotificationLogDocument.class))).thenReturn(2L);
         when(mongoTemplate.find(any(Query.class), eq(NotificationLogDocument.class))).thenReturn(List.of(doc));
@@ -75,7 +76,14 @@ class MongoAdaptersTest {
         assertThat(adapter.save(log).id()).isEqualTo(id);
         assertThat(adapter.findById(id)).isPresent();
         assertThat(adapter.findByIdempotencyKey("k1")).isPresent();
+        assertThat(adapter.findByProviderMessageId("msg-1")).isPresent();
         assertThat(adapter.findBySendId(sendId)).hasSize(1);
+
+        assertThat(adapter.search(null, PageRequest.of(0, 1)).getContent()).hasSize(1);
+        assertThat(adapter.search(NotificationSearchFilter.builder()
+                .from(Instant.now().minusSeconds(60)).build(), PageRequest.of(0, 1)).getContent()).hasSize(1);
+        assertThat(adapter.search(NotificationSearchFilter.builder()
+                .to(Instant.now()).build(), PageRequest.of(0, 1)).getContent()).hasSize(1);
 
         NotificationSearchFilter fullFilter = NotificationSearchFilter.builder()
                 .sendId(sendId)
@@ -137,5 +145,8 @@ class MongoAdaptersTest {
         assertThat(providerAdapter.count()).isEqualTo(1L);
         providerAdapter.deleteByCode("resend-1");
         verify(providerRepo).deleteByCode("resend-1");
+
+        ProviderConfig noSettings = cfg.toBuilder().code("empty-cfg").settings(null).build();
+        assertThat(providerAdapter.save(noSettings).getSettings()).isEmpty();
     }
 }

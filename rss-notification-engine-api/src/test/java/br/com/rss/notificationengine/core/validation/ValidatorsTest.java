@@ -129,6 +129,71 @@ class ValidatorsTest {
 
         assertThatThrownBy(() -> sendValidator.validate(SendNotificationCommand.builder()
                 .channel(NotificationChannel.EMAIL)
+                .destination(" ")
+                .content(NotificationContent.builder().body("x").build())
+                .build())).isInstanceOf(BusinessException.class);
+
+        assertThatThrownBy(() -> sendValidator.validate(SendNotificationCommand.builder()
+                .channel(NotificationChannel.EMAIL)
+                .destination("a@b.com")
+                .content(NotificationContent.builder()
+                        .body("hi")
+                        .attachments(List.of(
+                                NotificationAttachment.builder().filename("1.txt").contentBase64("YWJj").build(),
+                                NotificationAttachment.builder().filename("2.txt").contentBase64("YWJj").build(),
+                                NotificationAttachment.builder().filename("3.txt").contentBase64("YWJj").build(),
+                                NotificationAttachment.builder().filename("4.txt").contentBase64("YWJj").build(),
+                                NotificationAttachment.builder().filename("5.txt").contentBase64("YWJj").build(),
+                                NotificationAttachment.builder().filename("6.txt").contentBase64("YWJj").build()
+                        ))
+                        .build())
+                .build())).isInstanceOf(BusinessException.class);
+
+        assertThatThrownBy(() -> sendValidator.validate(SendNotificationCommand.builder()
+                .channel(NotificationChannel.EMAIL)
+                .destination("a@b.com")
+                .content(NotificationContent.builder()
+                        .body("hi")
+                        .attachments(List.of(NotificationAttachment.builder()
+                                .filename(" ").contentBase64("YWJj").build()))
+                        .build())
+                .build())).isInstanceOf(BusinessException.class);
+
+        assertThatThrownBy(() -> sendValidator.validate(SendNotificationCommand.builder()
+                .channel(NotificationChannel.EMAIL)
+                .destination("a@b.com")
+                .content(NotificationContent.builder()
+                        .body("hi")
+                        .attachments(List.of(NotificationAttachment.builder()
+                                .filename("a.txt").contentBase64(" ").build()))
+                        .build())
+                .build())).isInstanceOf(BusinessException.class);
+
+        assertThatThrownBy(() -> sendValidator.validate(SendNotificationCommand.builder()
+                .channel(NotificationChannel.EMAIL)
+                .destination("a@b.com")
+                .content(NotificationContent.builder()
+                        .body("hi")
+                        .attachments(List.of(NotificationAttachment.builder()
+                                .filename("empty.txt")
+                                .contentBase64(Base64.getEncoder().encodeToString(new byte[0]))
+                                .build()))
+                        .build())
+                .build())).isInstanceOf(BusinessException.class);
+
+        String sixMbBase64 = Base64.getEncoder().encodeToString(new byte[6 * 1024 * 1024]);
+        assertThatThrownBy(() -> sendValidator.validate(SendNotificationCommand.builder()
+                .channel(NotificationChannel.EMAIL)
+                .destination("a@b.com")
+                .content(NotificationContent.builder()
+                        .body("hi")
+                        .attachments(List.of(NotificationAttachment.builder()
+                                .filename("huge.bin").contentBase64(sixMbBase64).build()))
+                        .build())
+                .build())).isInstanceOf(BusinessException.class);
+
+        assertThatThrownBy(() -> sendValidator.validate(SendNotificationCommand.builder()
+                .channel(NotificationChannel.EMAIL)
                 .destination("a@b.com")
                 .content(NotificationContent.builder().body("hi").build())
                 .maxAttempts(11)

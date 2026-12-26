@@ -121,6 +121,9 @@ class ManagementAndQueryUseCasesTest {
         when(providerRepositoryPort.findByCode("resend-prod")).thenReturn(Optional.of(dbResend));
         when(providerRepositoryPort.findByCode("email-mock")).thenReturn(Optional.of(dbMock));
 
+        List<ProviderConfig> allProviders = providerUseCase.listEffective(null);
+        assertThat(allProviders).isEmpty();
+
         List<ProviderConfig> effective = providerUseCase.listEffective(NotificationChannel.EMAIL);
         assertThat(effective).extracting(ProviderConfig::getCode)
                 .containsExactly("resend-prod", "email-mock");
@@ -128,12 +131,17 @@ class ManagementAndQueryUseCasesTest {
         Map<String, String> masked = providerUseCase.maskSecrets(dbResend);
         assertThat(masked.get("apiKey")).isEqualTo("****7654");
         assertThat(masked.get("from")).isEqualTo("no-reply@rss.dev");
+        assertThat(providerUseCase.maskSecrets(dbMock)).isEmpty();
 
         when(providerRepositoryPort.existsByCode("resend-prod")).thenReturn(true);
         assertThatThrownBy(() -> providerUseCase.create(dbResend))
                 .isInstanceOf(DuplicateResourceException.class);
 
+        when(providerRepositoryPort.existsByCode("new-mock")).thenReturn(false);
         when(providerRepositoryPort.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        ProviderConfig created = providerUseCase.create(dbMock.toBuilder().code("NEW-MOCK").build());
+        assertThat(created.getCode()).isEqualTo("new-mock");
+
         ProviderConfig updatedPreservingSecret = providerUseCase.update("resend-prod", dbResend.toBuilder()
                 .priority(5)
                 .settings(Map.of("apiKey", "****7654", "from", "new@rss.dev"))
@@ -146,11 +154,27 @@ class ManagementAndQueryUseCasesTest {
 
         NotificationDispatchResult testResult = providerUseCase.testProvider("email-mock", "a@b.com", null, null);
         assertThat(testResult.providerType()).isEqualTo(ProviderType.MOCK);
+        NotificationDispatchResult customTest = providerUseCase.testProvider("email-mock", "a@b.com", "Sub", "Msg");
+        assertThat(customTest.providerType()).isEqualTo(ProviderType.MOCK);
+
+        assertThatThrownBy(() -> providerUseCase.testProvider("email-mock", " ", null, null))
+                .isInstanceOf(BusinessException.class);
+        when(providerRepositoryPort.findByCode("disabled-mock"))
+                .thenReturn(Optional.of(dbMock.toBuilder().code("disabled-mock").enabled(false).build()));
+        assertThatThrownBy(() -> providerUseCase.testProvider("disabled-mock", "a@b.com", null, null))
+                .isInstanceOf(BusinessException.class);
+        when(providerRepositoryPort.findByChannel(NotificationChannel.PUSH))
+                .thenReturn(List.of(dbMock.toBuilder().code("disabled-push").channel(NotificationChannel.PUSH)
+                        .enabled(false).build()));
+        assertThatThrownBy(() -> providerUseCase.resolveActiveChain(NotificationChannel.PUSH, "disabled-push"))
+                .isInstanceOf(ProviderDeliveryException.class);
 
         assertThatThrownBy(() -> providerUseCase.resolveActiveChain(NotificationChannel.SMS, null))
                 .isInstanceOf(ProviderDeliveryException.class);
         assertThatThrownBy(() -> providerUseCase.resolveActiveChain(NotificationChannel.EMAIL, "unknown"))
                 .isInstanceOf(ProviderDeliveryException.class);
+        assertThatThrownBy(() -> providerUseCase.findByCode(" "))
+                .isInstanceOf(BusinessException.class);
 
         providerUseCase.delete("resend-prod");
         verify(providerRepositoryPort).deleteByCode("resend-prod");

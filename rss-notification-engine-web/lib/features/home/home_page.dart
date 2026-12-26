@@ -233,30 +233,35 @@ class _HeroCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppBrand.oceanCyan.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: AppBrand.oceanCyan.withValues(alpha: 0.3),
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
                             ),
-                          ),
-                          child: Text(
-                            'Java 26 • Spring Boot 4 • RabbitMQ • MongoDB',
-                            style: TextStyle(
-                              color: isDark
-                                  ? AppBrand.brightCyan
-                                  : AppBrand.oceanCyan,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
+                            decoration: BoxDecoration(
+                              color: AppBrand.oceanCyan.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: AppBrand.oceanCyan.withValues(
+                                  alpha: 0.3,
+                                ),
+                              ),
+                            ),
+                            child: Text(
+                              'Java 26 • Spring Boot 4 • RabbitMQ • MongoDB',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: isDark
+                                    ? AppBrand.brightCyan
+                                    : AppBrand.oceanCyan,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ),
-                        const Spacer(),
+                        const SizedBox(width: 8),
                         IconButton(
                           tooltip: 'Atualizar métricas',
                           onPressed: loading ? null : onRefresh,
@@ -591,13 +596,16 @@ class _ArchitectureSummaryCard extends StatelessWidget {
               children: [
                 Icon(Icons.auto_awesome_outlined, color: scheme.primary),
                 const SizedBox(width: 10),
-                Text(
-                  'Canais Suportados & Fluxo de Entrega',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+                Expanded(
+                  child: Text(
+                    'Canais Suportados & Fluxo de Entrega',
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 TextButton.icon(
                   onPressed: onLogs,
                   icon: const Icon(Icons.history, size: 18),

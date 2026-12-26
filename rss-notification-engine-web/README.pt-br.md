@@ -85,9 +85,10 @@ flutter run -d chrome --dart-define-from-file=config/env.local.json
 ## Testes e Build para Produção (GitHub Pages)
 
 ```bash
-# Análise estática e testes unitários/widget
+# Análise estática, testes com cobertura LCOV e relatório HTML
 flutter analyze
-flutter test --dart-define-from-file=config/env.test.json
+flutter test --coverage --dart-define-from-file=config/env.test.json
+dart run tool/generate_coverage_report.dart --open
 
 # Build de demonstração para o GitHub Pages (provedores bloqueados e chaves ocultas)
 flutter build web --release \

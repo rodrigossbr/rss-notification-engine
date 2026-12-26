@@ -384,33 +384,40 @@ class _LogsPageState extends State<LogsPage> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Total: ${_paged?.totalElements ?? 0} registro(s) • Página ${_page + 1} de $totalPages',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      Row(
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: _page > 0 && !_loading
-                                ? () => _load(targetPage: _page - 1)
-                                : null,
-                            icon: const Icon(Icons.chevron_left, size: 18),
-                            label: const Text('Anterior'),
-                          ),
-                          const SizedBox(width: 8),
-                          OutlinedButton.icon(
-                            onPressed: _page + 1 < totalPages && !_loading
-                                ? () => _load(targetPage: _page + 1)
-                                : null,
-                            icon: const Icon(Icons.chevron_right, size: 18),
-                            label: const Text('Próxima'),
-                          ),
-                        ],
-                      ),
-                    ],
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      runSpacing: 10,
+                      children: [
+                        Text(
+                          'Total: ${_paged?.totalElements ?? 0} registro(s) • Página ${_page + 1} de $totalPages',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: _page > 0 && !_loading
+                                  ? () => _load(targetPage: _page - 1)
+                                  : null,
+                              icon: const Icon(Icons.chevron_left, size: 18),
+                              label: const Text('Anterior'),
+                            ),
+                            const SizedBox(width: 8),
+                            OutlinedButton.icon(
+                              onPressed: _page + 1 < totalPages && !_loading
+                                  ? () => _load(targetPage: _page + 1)
+                                  : null,
+                              icon: const Icon(Icons.chevron_right, size: 18),
+                              label: const Text('Próxima'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ],

@@ -316,44 +316,53 @@ class _TopHeader extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           if (AppConfig.showApiStatusBadge) ...[
-            InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: AppConfig.allowConnectionOverride ? onOpenSettings : null,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: statusColor.withValues(alpha: 0.4)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: statusColor,
-                        shape: BoxShape.circle,
-                      ),
+            Tooltip(
+              message: statusLabel,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: AppConfig.allowConnectionOverride
+                    ? onOpenSettings
+                    : null,
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: compactHeader ? 8 : 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: statusColor.withValues(alpha: 0.4),
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      statusLabel,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: statusColor,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: statusColor,
+                          shape: BoxShape.circle,
+                        ),
                       ),
-                    ),
-                  ],
+                      if (!compactHeader) ...[
+                        const SizedBox(width: 8),
+                        Text(
+                          statusLabel,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: statusColor,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
           ],
           if (compactHeader)
             IconButton(

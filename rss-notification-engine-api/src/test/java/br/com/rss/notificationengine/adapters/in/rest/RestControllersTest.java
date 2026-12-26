@@ -5,6 +5,8 @@ import br.com.rss.notificationengine.adapters.in.rest.controllers.ProviderContro
 import br.com.rss.notificationengine.adapters.in.rest.filters.ApiKeyAuthFilter;
 import br.com.rss.notificationengine.adapters.in.rest.filters.RequestCorrelationFilter;
 import br.com.rss.notificationengine.adapters.in.rest.handlers.GlobalExceptionHandler;
+import br.com.rss.notificationengine.adapters.in.rest.response.NotificationLogResponse;
+import br.com.rss.notificationengine.adapters.in.rest.response.ProviderCatalogResponse;
 import br.com.rss.notificationengine.config.NotificationProperties;
 import br.com.rss.notificationengine.core.domain.NotificationAttachment;
 import br.com.rss.notificationengine.core.domain.NotificationContent;
@@ -29,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.MDC;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
@@ -38,7 +41,10 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
@@ -124,9 +130,21 @@ class RestControllersTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                                  "idempotencyKey": "body-idem-1",
                                   "destination": "user@rss.dev",
                                   "channel": "EMAIL",
-                                  "content": { "subject": "Oi", "body": "Corpo", "html": false }
+                                  "content": {
+                                    "subject": "Oi",
+                                    "body": "Corpo",
+                                    "html": false,
+                                    "attachments": [
+                                      {
+                                        "filename": "anexo.txt",
+                                        "contentType": "text/plain",
+                                        "contentBase64": "YWJj"
+                                      }
+                                    ]
+                                  }
                                 }
                                 """))
                 .andExpect(status().isAccepted())
@@ -161,14 +179,38 @@ class RestControllersTest {
                 "application/pdf",
                 "conteudo-pdf".getBytes(StandardCharsets.UTF_8)
         );
+        MockMultipartFile emptyPart = new MockMultipartFile("files", "", "text/plain", new byte[0]);
+        MockMultipartFile namelessPart = new MockMultipartFile("files", " ", null, "x".getBytes(StandardCharsets.UTF_8));
         mockMvc.perform(multipart("/v1/notifications/multipart")
                         .file(filePart)
+                        .file(emptyPart)
+                        .file(namelessPart)
                         .param("destination", "user@rss.dev")
                         .param("channel", "EMAIL")
                         .param("subject", "Nota Fiscal")
                         .param("body", "Segue em anexo"))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.status").value("QUEUED"));
+
+        MultipartFile brokenFile = mock(MultipartFile.class);
+        when(brokenFile.isEmpty()).thenReturn(false);
+        when(brokenFile.getOriginalFilename()).thenReturn("broken.bin");
+        when(brokenFile.getBytes()).thenThrow(new IOException("disk fail"));
+        NotificationController directController = new NotificationController(sendUseCase, queryUseCase);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> directController.sendMultipart(
+                null, "user@rss.dev", NotificationChannel.EMAIL, null, null, "body",
+                false, null, null, List.of(brokenFile)))
+                .isInstanceOf(BusinessException.class);
+
+        NotificationLog badBase64Log = saved.toBuilder()
+                .content(NotificationContent.builder()
+                        .body("x")
+                        .attachments(List.of(NotificationAttachment.builder()
+                                .filename("bad.bin").contentBase64("!!!").build()))
+                        .build())
+                .build();
+        assertThat(NotificationLogResponse.fromDomain(badBase64Log).attachments().getFirst().sizeBytes()).isZero();
+        assertThat(ProviderCatalogResponse.buildDefault().providersReadOnly()).isFalse();
 
         mockMvc.perform(get("/v1/notifications/send/" + sendId))
                 .andExpect(status().isOk())
@@ -294,8 +336,20 @@ class RestControllersTest {
                 .andExpect(jsonPath("$.providerCode").value("502"));
 
         when(providerUseCase.findByCode("500")).thenThrow(new RuntimeException("Boom"));
-        mockMvc.perform(get("/v1/providers/500"))
-                .andExpect(status().isInternalServerError());
+        MDC.put("requestId", "req-test-1");
+        try {
+            mockMvc.perform(get("/v1/providers/500"))
+                    .andExpect(status().isInternalServerError())
+                    .andExpect(jsonPath("$.requestId").value("req-test-1"));
+        } finally {
+            MDC.clear();
+        }
+
+        GlobalExceptionHandler handler = new GlobalExceptionHandler();
+        assertThat(handler.handleMaxUploadSize(
+                new MaxUploadSizeExceededException(5_000_000L),
+                new MockHttpServletRequest("POST", "/v1/notifications/multipart")
+        ).getStatus()).isEqualTo(413);
 
         mockMvc.perform(post("/v1/notifications")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -343,5 +397,10 @@ class RestControllersTest {
         FilterChain swaggerChain = mock(FilterChain.class);
         authFilter.doFilter(swaggerReq, new MockHttpServletResponse(), swaggerChain);
         verify(swaggerChain).doFilter(any(), any());
+
+        MockHttpServletRequest webhookReq = new MockHttpServletRequest("POST", "/v1/webhooks/meta-wa");
+        FilterChain webhookChain = mock(FilterChain.class);
+        authFilter.doFilter(webhookReq, new MockHttpServletResponse(), webhookChain);
+        verify(webhookChain).doFilter(any(), any());
     }
 }

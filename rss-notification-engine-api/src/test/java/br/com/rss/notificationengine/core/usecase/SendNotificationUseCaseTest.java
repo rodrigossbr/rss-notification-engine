@@ -128,5 +128,8 @@ class SendNotificationUseCaseTest {
 
         List<NotificationLog> results = useCase.executeBatch(List.of(cmd, cmd));
         assertThat(results).hasSize(2);
+
+        List<SendNotificationCommand> tooMany = java.util.Collections.nCopies(101, cmd);
+        assertThatThrownBy(() -> useCase.executeBatch(tooMany)).isInstanceOf(BusinessException.class);
     }
 }

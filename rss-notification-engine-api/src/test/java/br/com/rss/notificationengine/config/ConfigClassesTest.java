@@ -80,6 +80,7 @@ class ConfigClassesTest {
         NotificationProperties props = new NotificationProperties();
         CorsConfig corsConfig = new CorsConfig(props);
         assertThatCode(() -> corsConfig.addCorsMappings(new CorsRegistry())).doesNotThrowAnyException();
+        assertThat(new MongoConfig()).isNotNull();
 
         props.getBrowser().setOpenOnStartup(false);
         BrowserLauncher launcher = new BrowserLauncher(props);
@@ -93,6 +94,24 @@ class ConfigClassesTest {
                 .containsExactly("xdg-open", "http://localhost:8080/swagger-ui/index.html");
         assertThat(launcher.buildNativeOpenCommand("UnknownOS", "http://localhost:8080/swagger-ui/index.html"))
                 .isEmpty();
+
+        String previousHeadless = System.getProperty("java.awt.headless");
+        String previousOs = System.getProperty("os.name");
+        try {
+            System.setProperty("java.awt.headless", "true");
+            System.setProperty("os.name", "UnknownOS");
+            props.getBrowser().setOpenOnStartup(true);
+            assertThatCode(launcher::openSwaggerOnStartup).doesNotThrowAnyException();
+        } finally {
+            if (previousHeadless == null) {
+                System.clearProperty("java.awt.headless");
+            } else {
+                System.setProperty("java.awt.headless", previousHeadless);
+            }
+            if (previousOs != null) {
+                System.setProperty("os.name", previousOs);
+            }
+        }
     }
 
     @Test

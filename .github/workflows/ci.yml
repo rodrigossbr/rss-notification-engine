@@ -60,8 +60,10 @@ jobs:
       - name: Static analysis
         run: flutter analyze
 
-      - name: Run unit & widget tests
-        run: flutter test --dart-define-from-file=config/env.test.json
+      - name: Run unit & widget tests with coverage
+        run: |
+          flutter test --coverage --dart-define-from-file=config/env.test.json
+          dart run tool/generate_coverage_report.dart
 
       - name: Build Flutter Web (github demo config)
         run: |

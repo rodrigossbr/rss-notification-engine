@@ -449,6 +449,77 @@ class NotificationProvidersTest {
         ProviderConfig mockCfg = ProviderConfig.builder()
                 .code("mock-1").type(ProviderType.MOCK).settings(Map.of()).build();
         assertThat(mockAdapter.send(waWithPdf, mockCfg).rawResponse()).contains("1 attachment(s)");
+
+        // AttachmentMediaHelper branches
+        assertThat(AttachmentMediaHelper.resolveContentType(NotificationAttachment.builder()
+                .filename("file.unknownext").contentBase64("YWJj").build()))
+                .isEqualTo("application/octet-stream");
+        assertThat(AttachmentMediaHelper.classifyMediaType("image/png")).isEqualTo("image");
+        assertThat(AttachmentMediaHelper.classifyMediaType("video/mp4")).isEqualTo("video");
+        assertThat(AttachmentMediaHelper.classifyMediaType("audio/ogg")).isEqualTo("audio");
+        assertThat(AttachmentMediaHelper.sanitizeHeaderValue(null)).isEmpty();
+
+        // Missing media id in Meta WhatsApp upload + HTTP error + generic network error
+        mockServer.reset();
+        mockServer.expect(requestTo("https://graph.facebook.com/v22.0/12345/media"))
+                .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+        assertThatThrownBy(() -> meta.send(waWithPdf, metaCfg))
+                .isInstanceOf(ProviderDeliveryException.class);
+
+        mockServer.reset();
+        mockServer.expect(requestTo("https://graph.facebook.com/v22.0/12345/messages"))
+                .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+        assertThatThrownBy(() -> meta.send(sampleLog(NotificationChannel.WHATSAPP, "+5551999999999"), metaCfg))
+                .isInstanceOf(ProviderDeliveryException.class)
+                .extracting(e -> ((ProviderDeliveryException) e).isRetryable())
+                .isEqualTo(true);
+
+        // Twilio with statusCallbackUrl and error branches
+        TwilioSmsProviderAdapter twilio = new TwilioSmsProviderAdapter(restClient);
+        ProviderConfig twilioCbCfg = ProviderConfig.builder()
+                .code("twilio-cb")
+                .type(ProviderType.TWILIO)
+                .settings(Map.of(
+                        "accountSid", "AC123",
+                        "authToken", "secret",
+                        "fromNumber", "+15005550006",
+                        "statusCallbackUrl", "https://api.example.com/v1/webhooks/twilio-cb"
+                ))
+                .build();
+        mockServer.reset();
+        mockServer.expect(requestTo("https://api.twilio.com/2010-04-01/Accounts/AC123/Messages.json"))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST));
+        assertThatThrownBy(() -> twilio.send(sampleLog(NotificationChannel.SMS, "+5551999999999"), twilioCbCfg))
+                .isInstanceOf(ProviderDeliveryException.class);
+
+        // Generic runtime/network errors across RestClient adapters
+        RestClient failingClient = mock(RestClient.class);
+        when(failingClient.post()).thenThrow(new RuntimeException("network timeout"));
+        when(failingClient.put()).thenThrow(new RuntimeException("network timeout"));
+
+        assertThatThrownBy(() -> new ResendEmailProviderAdapter(failingClient)
+                .send(sampleLog(NotificationChannel.EMAIL, "a@b.com"),
+                        ProviderConfig.builder().code("r").type(ProviderType.RESEND)
+                                .settings(Map.of("apiKey", "k", "from", "f@b.com")).build()))
+                .isInstanceOf(ProviderDeliveryException.class);
+        assertThatThrownBy(() -> new MetaWhatsAppProviderAdapter(failingClient)
+                .send(sampleLog(NotificationChannel.WHATSAPP, "+5551999999999"), metaCfg))
+                .isInstanceOf(ProviderDeliveryException.class);
+        assertThatThrownBy(() -> new EvolutionWhatsAppProviderAdapter(failingClient)
+                .send(sampleLog(NotificationChannel.WHATSAPP, "+5551999999999"), evoCfg))
+                .isInstanceOf(ProviderDeliveryException.class);
+        assertThatThrownBy(() -> new NtfyPushProviderAdapter(failingClient)
+                .send(pushWithPdf, ntfyCfg))
+                .isInstanceOf(ProviderDeliveryException.class);
+        assertThatThrownBy(() -> new FcmPushProviderAdapter(failingClient)
+                .send(sampleLog(NotificationChannel.PUSH, "tok"), fcmCfg))
+                .isInstanceOf(ProviderDeliveryException.class);
+        assertThatThrownBy(() -> new TwilioSmsProviderAdapter(failingClient)
+                .send(sampleLog(NotificationChannel.SMS, "+5551999999999"), twilioCbCfg))
+                .isInstanceOf(ProviderDeliveryException.class);
+        assertThatThrownBy(() -> new WebhookNotificationProviderAdapter(failingClient)
+                .send(sampleLog(NotificationChannel.EMAIL, "a@b.com"), whCfg))
+                .isInstanceOf(ProviderDeliveryException.class);
     }
 
     private NotificationLog sampleLog(NotificationChannel channel, String destination) {

@@ -268,6 +268,164 @@ class InboundWebhooksTest {
                 .isInstanceOf(BusinessException.class);
     }
 
+    @Test
+    void shouldCoverAllWebhookParsersSignatureVerifierAndStatusTransitions() throws Exception {
+        // WebhookSignatureVerifier edge cases
+        assertThatThrownBy(() -> WebhookSignatureVerifier.readJson(" "))
+                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> WebhookSignatureVerifier.readJson("{bad-json"))
+                .isInstanceOf(BusinessException.class);
+        assertThat(WebhookSignatureVerifier.constantTimeEquals(null, "x")).isFalse();
+        assertThat(WebhookSignatureVerifier.verifyHmacSha256Hex("", "p", "s", "sha256=")).isFalse();
+        assertThat(WebhookSignatureVerifier.verifySvixSignature("", "id", "ts", "body", "v1,x")).isFalse();
+        String plainSvix = "v1," + hmacBase64("HmacSHA256",
+                "plain-secret".getBytes(StandardCharsets.UTF_8), "id1.ts1.body");
+        assertThat(WebhookSignatureVerifier.verifySvixSignature(
+                "plain-secret", "id1", "ts1", "body", plainSvix)).isTrue();
+        assertThat(WebhookSignatureVerifier.verifyTwilioSignature("", "https://x", Map.of(), "sig")).isFalse();
+        assertThat(WebhookSignatureVerifier.headerIgnoreCase(null, "X")).isNull();
+        assertThat(WebhookSignatureVerifier.headerIgnoreCase(Map.of("X-Mixed", "ok"), "x-mixed")).isEqualTo("ok");
+        assertThat(WebhookSignatureVerifier.headerIgnoreCase(Map.of("A", "1"), "B")).isNull();
+
+        // Default verifyChallenge on non-Meta strategy
+        ResendWebhookParser resendParser = new ResendWebhookParser();
+        assertThatThrownBy(() -> resendParser.verifyChallenge(
+                ProviderConfig.builder().code("r").type(ProviderType.RESEND).build(), Map.of()))
+                .isInstanceOf(BusinessException.class);
+
+        // Meta parser edge cases & all statuses
+        MetaWhatsAppWebhookParser metaParser = new MetaWhatsAppWebhookParser();
+        ProviderConfig metaCfg = ProviderConfig.builder()
+                .code("meta").type(ProviderType.META_WHATSAPP)
+                .settings(Map.of("webhookVerifyToken", "vt", "webhookSecret", "ms")).build();
+        assertThatThrownBy(() -> metaParser.verifyChallenge(metaCfg, Map.of("hub.mode", "other")))
+                .isInstanceOf(WebhookAuthenticationException.class);
+        assertThatThrownBy(() -> metaParser.verifyAndParse(metaCfg, "", Map.of(), Map.of(), "{}"))
+                .isInstanceOf(WebhookAuthenticationException.class);
+        ProviderConfig metaNoSec = ProviderConfig.builder()
+                .code("meta").type(ProviderType.META_WHATSAPP).settings(Map.of()).build();
+        assertThat(metaParser.verifyAndParse(metaNoSec, "", Map.of(), Map.of(), "{}")).isEmpty();
+        List<InboundWebhookEvent> metaAll = metaParser.verifyAndParse(metaNoSec, "", Map.of(), Map.of(), """
+                {
+                  "entry": [
+                    {},
+                    {"changes": [
+                      {},
+                      {"value": {"statuses": [
+                        {"id": "", "status": "sent"},
+                        {"id": "m1", "status": "sent", "timestamp": "bad-ts"},
+                        {"id": "m2", "status": "read"},
+                        {"id": "m3", "status": "other"}
+                      ]}}
+                    ]}
+                  ]
+                }
+                """);
+        assertThat(metaAll).hasSize(3);
+
+        // Resend parser edge cases & all statuses
+        ProviderConfig resendNoSec = ProviderConfig.builder()
+                .code("r").type(ProviderType.RESEND).settings(Map.of()).build();
+        assertThat(resendParser.verifyAndParse(resendNoSec, "", Map.of(), Map.of(), "{}")).isEmpty();
+        for (String evt : List.of("email.sent", "email.delivered", "email.opened",
+                "email.complained", "email.delivery_delayed", "email.unknown")) {
+            List<InboundWebhookEvent> parsed = resendParser.verifyAndParse(resendNoSec, "", Map.of(), Map.of(),
+                    "{\"type\":\"" + evt + "\",\"created_at\":\"bad\",\"data\":{\"id\":\"e1\",\"reason\":\"r\"}}");
+            assertThat(parsed).hasSize(1);
+        }
+
+        // Twilio parser edge cases & all statuses
+        TwilioWebhookParser twilioParser = new TwilioWebhookParser();
+        ProviderConfig twilioSec = ProviderConfig.builder()
+                .code("tw").type(ProviderType.TWILIO).settings(Map.of("authToken", "tok")).build();
+        assertThatThrownBy(() -> twilioParser.verifyAndParse(
+                twilioSec, "https://cb", Map.of("X-Twilio-Signature", "bad"), Map.of("MessageSid", "S1"), ""))
+                .isInstanceOf(WebhookAuthenticationException.class);
+        ProviderConfig twilioNoSec = ProviderConfig.builder()
+                .code("tw").type(ProviderType.TWILIO).settings(Map.of()).build();
+        assertThat(twilioParser.verifyAndParse(twilioNoSec, "", Map.of(), Map.of(), "")).isEmpty();
+        assertThat(twilioParser.verifyAndParse(twilioNoSec, "", Map.of(), Map.of("x", "y"), "")).isEmpty();
+        for (String st : List.of("queued", "sending", "sent", "delivered", "read", "failed", "unknown")) {
+            List<InboundWebhookEvent> parsed = twilioParser.verifyAndParse(
+                    twilioNoSec, "", Map.of(),
+                    Map.of("SmsSid", "SM1", "SmsStatus", st, "ErrorCode", "30001", "ErrorMessage", "Queue full"), "");
+            assertThat(parsed).hasSize(1);
+        }
+
+        // Evolution API parser edge cases & all statuses
+        EvolutionApiWebhookParser evoParser = new EvolutionApiWebhookParser();
+        ProviderConfig evoSec = ProviderConfig.builder()
+                .code("e").type(ProviderType.EVOLUTION_API).settings(Map.of("webhookSecret", "s1")).build();
+        assertThatThrownBy(() -> evoParser.verifyAndParse(evoSec, "", Map.of("apikey", "wrong"), Map.of(), "{}"))
+                .isInstanceOf(WebhookAuthenticationException.class);
+        ProviderConfig evoNoSec = ProviderConfig.builder()
+                .code("e").type(ProviderType.EVOLUTION_API).settings(Map.of()).build();
+        assertThat(evoParser.verifyAndParse(evoNoSec, "", Map.of(), Map.of(), "{}")).isEmpty();
+        assertThat(evoParser.verifyAndParse(evoNoSec, "", Map.of(), Map.of(), "{\"data\":{}}")).isEmpty();
+        for (String st : List.of("SERVER_ACK", "DELIVERY_ACK", "READ", "ERROR", "OTHER")) {
+            List<InboundWebhookEvent> parsed = evoParser.verifyAndParse(evoNoSec, "", Map.of(), Map.of(),
+                    "{\"data\":{\"keyId\":\"k1\",\"update\":{\"status\":\"" + st + "\"}}}");
+            assertThat(parsed).hasSize(1);
+        }
+
+        // Generic webhook parser edge cases & HMAC signature
+        GenericWebhookParser genericParser = new GenericWebhookParser();
+        ProviderConfig genSec = ProviderConfig.builder()
+                .code("g").type(ProviderType.WEBHOOK).settings(Map.of("webhookSecret", "sec")).build();
+        assertThatThrownBy(() -> genericParser.verifyAndParse(genSec, "", Map.of(), Map.of(), "{}"))
+                .isInstanceOf(WebhookAuthenticationException.class);
+        String singleBody = "{\"providerMessageId\":\"m1\",\"status\":\"READ\",\"occurredAt\":\"bad\"}";
+        String genHmac = "sha256=" + hmacHex("HmacSHA256", "sec".getBytes(StandardCharsets.UTF_8), singleBody);
+        assertThat(genericParser.verifyAndParse(
+                genSec, "", Map.of("X-Webhook-Signature", genHmac), Map.of(), singleBody)).hasSize(1);
+        ProviderConfig genNoSec = ProviderConfig.builder()
+                .code("g").type(ProviderType.WEBHOOK).settings(Map.of()).build();
+        assertThat(genericParser.verifyAndParse(genNoSec, "", Map.of(), Map.of(), "{}")).isEmpty();
+        for (String st : List.of("SENT", "DELIVERED", "READ", "BOUNCED", "FAILED", "RETRYING", "OTHER")) {
+            List<InboundWebhookEvent> parsed = genericParser.verifyAndParse(genNoSec, "", Map.of(), Map.of(),
+                    "{\"providerMessageId\":\"m1\",\"status\":\"" + st
+                            + "\",\"occurredAt\":\"2026-12-25T10:00:00Z\"}");
+            assertThat(parsed).hasSize(1);
+        }
+
+        // ProcessInboundWebhookUseCase: READ transition, non-regression, history cap (>50), null status
+        ProviderConfig whProvider = ProviderConfig.builder()
+                .code("wh-cap").type(ProviderType.WEBHOOK).settings(Map.of()).build();
+        when(manageProviderUseCase.findByCode("wh-cap")).thenReturn(whProvider);
+
+        List<br.com.rss.notificationengine.core.domain.WebhookEvent> manyEvents = new java.util.ArrayList<>();
+        for (int i = 0; i < 51; i++) {
+            manyEvents.add(br.com.rss.notificationengine.core.domain.WebhookEvent.builder()
+                    .providerCode("wh-cap").providerEvent("e" + i).build());
+        }
+        NotificationLog readLog = NotificationLog.builder()
+                .id(UUID.randomUUID())
+                .providerMessageId("m-read")
+                .status(NotificationStatus.PENDING)
+                .webhookEvents(manyEvents)
+                .build();
+        when(logRepositoryPort.findByProviderMessageId("m-read")).thenReturn(Optional.of(readLog));
+        when(logRepositoryPort.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        WebhookProcessResult r1 = useCase.process("wh-cap", "", Map.of(), Map.of(),
+                "{\"events\":["
+                        + "{\"providerMessageId\":\"m-read\",\"status\":\"READ\"},"
+                        + "{\"providerMessageId\":\"m-read\",\"status\":\"OTHER\"}"
+                        + "]}");
+        assertThat(r1.logsUpdated()).isEqualTo(2);
+
+        NotificationLog alreadyRead = readLog.toBuilder().status(NotificationStatus.READ).build();
+        when(logRepositoryPort.findByProviderMessageId("m-read")).thenReturn(Optional.of(alreadyRead));
+        useCase.process("wh-cap", "", Map.of(), Map.of(),
+                "{\"events\":[{\"providerMessageId\":\"m-read\",\"status\":\"BOUNCED\",\"detail\":\"late\"}]}");
+
+        // WebhookController query string & form param edge cases
+        mockMvc.perform(post("/v1/webhooks/wh-cap?source=test")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .content("flagOnly&&key=val"))
+                .andExpect(status().isUnprocessableContent());
+    }
+
     private String hmacHex(String algorithm, byte[] key, String data) throws Exception {
         Mac mac = Mac.getInstance(algorithm);
         mac.init(new SecretKeySpec(key, algorithm));

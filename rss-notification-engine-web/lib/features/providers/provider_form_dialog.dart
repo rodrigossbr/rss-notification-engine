@@ -457,13 +457,16 @@ class _ProviderFormDialogState extends State<ProviderFormDialog> {
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    Text(
-                      'Configurações do Provedor (${_type.apiValue})',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                    Expanded(
+                      child: Text(
+                        'Configurações do Provedor (${_type.apiValue})',
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     TextButton.icon(
                       onPressed: () {
                         setState(() => _extraSettings.add(_CustomSettingRow()));

@@ -241,19 +241,23 @@ class _LogDetailDialogState extends State<LogDetailDialog> {
                                   : scheme.error,
                             ),
                             const SizedBox(width: 8),
-                            Text(
-                              '#${att.attemptNumber} • ${att.providerCode} (${att.providerType.apiValue}) • ${att.durationMs}ms',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12,
+                            Expanded(
+                              child: Text(
+                                '#${att.attemptNumber} • ${att.providerCode} (${att.providerType.apiValue}) • ${att.durationMs}ms',
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12,
+                                ),
                               ),
                             ),
-                            const Spacer(),
-                            if (att.attemptedAt != null)
+                            if (att.attemptedAt != null) ...[
+                              const SizedBox(width: 8),
                               Text(
                                 _dateFmt.format(att.attemptedAt!),
                                 style: Theme.of(context).textTheme.labelSmall,
                               ),
+                            ],
                           ],
                         ),
                         if (att.errorMessage != null &&
@@ -291,14 +295,16 @@ class _LogDetailDialogState extends State<LogDetailDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Icon(
                               Icons.webhook_rounded,
                               size: 16,
                               color: scheme.primary,
                             ),
-                            const SizedBox(width: 8),
                             Text(
                               '${evt.providerCode} • ${evt.providerEvent}',
                               style: const TextStyle(
@@ -306,11 +312,8 @@ class _LogDetailDialogState extends State<LogDetailDialog> {
                                 fontSize: 12,
                               ),
                             ),
-                            if (evt.mappedStatus != null) ...[
-                              const SizedBox(width: 8),
+                            if (evt.mappedStatus != null)
                               StatusBadge(status: evt.mappedStatus!),
-                            ],
-                            const Spacer(),
                             if (evt.receivedAt != null)
                               Text(
                                 _dateFmt.format(evt.receivedAt!),
