@@ -5,7 +5,7 @@
 
   <p><a href="./README.md">Read in English</a></p>
 
-  [![Versão](https://img.shields.io/badge/Vers%C3%A3o-0.1.0-blue?style=flat-square)](./rss-notification-engine-api/pom.xml)
+  [![Versão](https://img.shields.io/badge/Vers%C3%A3o-0.1.1-blue?style=flat-square)](./rss-notification-engine-api/pom.xml)
   [![Demo Online](https://img.shields.io/badge/Demo%20Online-GitHub%20Pages-0284c7?style=flat-square&logo=githubpages)](https://rodrigossbr.github.io/rss-notification-engine/)
   [![Swagger API](https://img.shields.io/badge/Swagger%20API-Cloud%20Run-85EA2D?style=flat-square&logo=swagger&logoColor=black)](https://rss-notification-engine-api-1000213971451.us-central1.run.app/swagger-ui.html)
   [![Java](https://img.shields.io/badge/Java-26-orange?style=flat-square&logo=openjdk)](https://openjdk.org/)

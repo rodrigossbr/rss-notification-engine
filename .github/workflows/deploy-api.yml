@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       image_tag:
-        description: 'Tag da imagem Docker a publicar (ex.: 0.1.0)'
+        description: 'Tag da imagem Docker a publicar (ex.: 0.1.1)'
         required: false
-        default: '0.1.0'
+        default: '0.1.1'
 
 permissions:
   contents: read

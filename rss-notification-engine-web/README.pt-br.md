@@ -5,7 +5,7 @@
 
   <p><a href="./README.md">Read in English</a></p>
 
-  [![Versão](https://img.shields.io/badge/Vers%C3%A3o-0.1.0-blue?style=flat-square)](./pubspec.yaml)
+  [![Versão](https://img.shields.io/badge/Vers%C3%A3o-0.1.1-blue?style=flat-square)](./pubspec.yaml)
   [![Demo Online](https://img.shields.io/badge/Demo%20Online-GitHub%20Pages-0284c7?style=flat-square&logo=githubpages)](https://rodrigossbr.github.io/rss-notification-engine/)
   [![Swagger API](https://img.shields.io/badge/Swagger%20API-Cloud%20Run-85EA2D?style=flat-square&logo=swagger&logoColor=black)](https://rss-notification-engine-api-1000213971451.us-central1.run.app/swagger-ui.html)
   [![Flutter](https://img.shields.io/badge/Flutter-3.50%20Web-02569B?style=flat-square&logo=flutter)](https://flutter.dev/)
@@ -92,7 +92,7 @@ flutter test --dart-define-from-file=config/env.test.json
 flutter build web --release \
   --dart-define-from-file=config/env.prod.json \
   --base-href "/rss-notification-engine/" \
-  --dart-define=APP_VERSION=0.1.0
+  --dart-define=APP_VERSION=0.1.1
 ```
 
 <div align="center">
