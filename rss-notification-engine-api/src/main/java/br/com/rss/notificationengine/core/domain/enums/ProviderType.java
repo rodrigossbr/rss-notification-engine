@@ -16,6 +16,7 @@ public enum ProviderType {
             "100% grátis com Mailpit (local/Docker) ou servidor SMTP próprio; free tier com Gmail/Brevo/Zoho",
             true,
             false,
+            true,
             List.of("host", "port", "from"),
             List.of("username", "auth", "starttls", "ssl"),
             List.of("password")
@@ -25,6 +26,7 @@ public enum ProviderType {
             Set.of(NotificationChannel.EMAIL),
             "Free tier: 3.000 e-mails/mês (100/dia) via API REST com webhooks de entrega e bounce",
             false,
+            true,
             true,
             List.of("apiKey", "from"),
             List.of("baseUrl", "webhookSecret"),
@@ -36,6 +38,7 @@ public enum ProviderType {
             "100% grátis e open-source (self-hosted no Docker ou servidor público ntfy.sh)",
             true,
             false,
+            true,
             List.of("baseUrl"),
             List.of("defaultPriority", "accessToken"),
             List.of("accessToken")
@@ -44,6 +47,7 @@ public enum ProviderType {
             "Firebase Cloud Messaging (HTTP v1)",
             Set.of(NotificationChannel.PUSH),
             "100% grátis e ilimitado pelo Google Firebase (Android, iOS e Web Push)",
+            false,
             false,
             false,
             List.of("projectId", "accessToken"),
@@ -56,6 +60,7 @@ public enum ProviderType {
             "API oficial da Meta com sandbox gratuito para testes, conversas de serviço gratuitas e webhooks oficiais",
             false,
             true,
+            true,
             List.of("phoneNumberId", "accessToken"),
             List.of("apiVersion", "baseUrl", "webhookVerifyToken", "webhookSecret"),
             List.of("accessToken", "webhookVerifyToken", "webhookSecret")
@@ -64,6 +69,7 @@ public enum ProviderType {
             "Evolution API (WhatsApp Self-Hosted)",
             Set.of(NotificationChannel.WHATSAPP),
             "100% grátis e open-source self-hosted via Docker com webhooks de status (não-oficial frente à Meta)",
+            true,
             true,
             true,
             List.of("baseUrl", "instance", "apiKey"),
@@ -76,6 +82,7 @@ public enum ProviderType {
             "Conta trial gratuita com crédito inicial e StatusCallback webhook de entrega",
             false,
             true,
+            false,
             List.of("accountSid", "authToken", "fromNumber"),
             List.of("baseUrl", "statusCallbackUrl"),
             List.of("authToken")
@@ -89,6 +96,7 @@ public enum ProviderType {
                     NotificationChannel.PUSH
             ),
             "100% grátis: dispara POST JSON para qualquer endpoint externo e aceita callbacks de status",
+            true,
             true,
             true,
             List.of("url"),
@@ -106,6 +114,7 @@ public enum ProviderType {
             "100% grátis: registra o envio no log sem chamadas externas (suporta simulateFailure=true para testes)",
             true,
             false,
+            true,
             List.of(),
             List.of("simulateFailure"),
             List.of()
@@ -116,6 +125,7 @@ public enum ProviderType {
     private final String freeTierInfo;
     private final boolean selfHostedCapable;
     private final boolean webhookSupported;
+    private final boolean attachmentsSupported;
     private final List<String> requiredSettings;
     private final List<String> optionalSettings;
     private final List<String> secretSettings;

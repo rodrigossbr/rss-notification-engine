@@ -3,6 +3,7 @@ enum AppEnvironment {
   dev('dev', 'DEV'),
   hml('hml', 'HML'),
   prod('prod', 'PROD'),
+  github('github', 'GITHUB DEMO'),
   test('test', 'TEST');
 
   const AppEnvironment(this.key, this.badgeLabel);
@@ -11,6 +12,7 @@ enum AppEnvironment {
   final String badgeLabel;
 
   bool get isProduction => this == prod;
+  bool get isGithubDemo => this == github;
 
   static AppEnvironment fromName(String value) {
     final normalized = value.trim().toLowerCase();
@@ -64,6 +66,28 @@ class AppConfig {
     'ALLOW_CONNECTION_OVERRIDE',
     defaultValue: true,
   );
+
+  static const bool providersReadOnly = bool.fromEnvironment(
+    'PROVIDERS_READ_ONLY',
+    defaultValue: false,
+  );
+
+  static const bool showSwaggerLink = bool.fromEnvironment(
+    'SHOW_SWAGGER_LINK',
+    defaultValue: true,
+  );
+
+  static const String swaggerUrlOverride = String.fromEnvironment(
+    'SWAGGER_URL',
+    defaultValue: '',
+  );
+
+  static String resolveSwaggerUrl(String apiBaseUrl) {
+    final override = swaggerUrlOverride.trim();
+    if (override.isNotEmpty) return override;
+    final cleanBase = apiBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    return '$cleanBase/swagger-ui.html';
+  }
 
   static const String githubUrl =
       'https://github.com/rodrigossbr/rss-notification-engine';

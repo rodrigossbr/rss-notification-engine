@@ -48,7 +48,14 @@ class ValidatorsTest {
         SendNotificationCommand validPush = SendNotificationCommand.builder()
                 .channel(NotificationChannel.PUSH)
                 .destination("my-topic")
-                .content(NotificationContent.builder().body("Alert").build())
+                .content(NotificationContent.builder()
+                        .body("Alert")
+                        .attachments(List.of(NotificationAttachment.builder()
+                                .filename("report.pdf")
+                                .contentType("application/pdf")
+                                .contentBase64(Base64.getEncoder().encodeToString("pdf".getBytes()))
+                                .build()))
+                        .build())
                 .build();
         assertThatCode(() -> sendValidator.validate(validPush)).doesNotThrowAnyException();
     }
@@ -100,6 +107,23 @@ class ValidatorsTest {
                         .body("hi")
                         .attachments(List.of(NotificationAttachment.builder()
                                 .filename("a.txt").contentBase64("not-valid-base64!!!").build()))
+                        .build())
+                .build())).isInstanceOf(BusinessException.class);
+
+        String threeMbBase64 = Base64.getEncoder().encodeToString(new byte[3 * 1024 * 1024]);
+        assertThatThrownBy(() -> sendValidator.validate(SendNotificationCommand.builder()
+                .channel(NotificationChannel.EMAIL)
+                .destination("a@b.com")
+                .content(NotificationContent.builder()
+                        .body("hi")
+                        .attachments(List.of(
+                                NotificationAttachment.builder()
+                                        .filename("a.bin").contentBase64(threeMbBase64).build(),
+                                NotificationAttachment.builder()
+                                        .filename("b.bin").contentBase64(threeMbBase64).build(),
+                                NotificationAttachment.builder()
+                                        .filename("c.bin").contentBase64(threeMbBase64).build()
+                        ))
                         .build())
                 .build())).isInstanceOf(BusinessException.class);
 

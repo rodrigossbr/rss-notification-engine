@@ -34,7 +34,9 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
@@ -321,6 +323,132 @@ class NotificationProvidersTest {
         mockServer.expect(requestTo("https://hooks.local/notify"))
                 .andRespond(withStatus(HttpStatus.BAD_GATEWAY));
         assertThatThrownBy(() -> webhook.send(sms, whCfg)).isInstanceOf(ProviderDeliveryException.class);
+    }
+
+    @Test
+    void shouldSendAttachmentsAcrossSupportedProvidersAndRejectInFcm() {
+        NotificationAttachment pdf = NotificationAttachment.builder()
+                .filename("boleto.pdf")
+                .contentType("application/pdf")
+                .contentBase64(Base64.getEncoder().encodeToString("pdf-bytes".getBytes()))
+                .build();
+        NotificationAttachment audio = NotificationAttachment.builder()
+                .filename("voz.ogg")
+                .contentType("audio/ogg")
+                .contentBase64(Base64.getEncoder().encodeToString("ogg-bytes".getBytes()))
+                .build();
+
+        MetaWhatsAppProviderAdapter meta = new MetaWhatsAppProviderAdapter(restClient);
+        ProviderConfig metaCfg = ProviderConfig.builder()
+                .code("meta-wa")
+                .type(ProviderType.META_WHATSAPP)
+                .settings(Map.of("phoneNumberId", "12345", "accessToken", "wa_tok"))
+                .build();
+
+        mockServer.expect(requestTo("https://graph.facebook.com/v22.0/12345/media"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("Authorization", "Bearer wa_tok"))
+                .andRespond(withSuccess("{\"id\":\"media_99\"}", MediaType.APPLICATION_JSON));
+        mockServer.expect(requestTo("https://graph.facebook.com/v22.0/12345/messages"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.type").value("document"))
+                .andExpect(jsonPath("$.document.id").value("media_99"))
+                .andExpect(jsonPath("$.document.filename").value("boleto.pdf"))
+                .andExpect(jsonPath("$.document.caption").value("Segue o boleto"))
+                .andRespond(withSuccess("{\"messages\":[{\"id\":\"wamid.doc1\"}]}", MediaType.APPLICATION_JSON));
+
+        NotificationLog waWithPdf = sampleLog(NotificationChannel.WHATSAPP, "+5551999999999").toBuilder()
+                .content(NotificationContent.builder()
+                        .body("Segue o boleto")
+                        .attachments(List.of(pdf))
+                        .build())
+                .build();
+        assertThat(meta.send(waWithPdf, metaCfg).providerMessageId()).isEqualTo("wamid.doc1");
+        mockServer.verify();
+
+        mockServer.reset();
+        mockServer.expect(requestTo("https://graph.facebook.com/v22.0/12345/messages"))
+                .andExpect(jsonPath("$.type").value("text"))
+                .andRespond(withSuccess("{\"messages\":[{\"id\":\"wamid.txt1\"}]}", MediaType.APPLICATION_JSON));
+        mockServer.expect(requestTo("https://graph.facebook.com/v22.0/12345/media"))
+                .andRespond(withSuccess("{\"id\":\"media_audio\"}", MediaType.APPLICATION_JSON));
+        mockServer.expect(requestTo("https://graph.facebook.com/v22.0/12345/messages"))
+                .andExpect(jsonPath("$.type").value("audio"))
+                .andExpect(jsonPath("$.audio.id").value("media_audio"))
+                .andRespond(withSuccess("{\"messages\":[{\"id\":\"wamid.aud1\"}]}", MediaType.APPLICATION_JSON));
+
+        NotificationLog waWithAudio = sampleLog(NotificationChannel.WHATSAPP, "+5551999999999").toBuilder()
+                .content(NotificationContent.builder().body("Ouça").attachments(List.of(audio)).build())
+                .build();
+        assertThat(meta.send(waWithAudio, metaCfg).providerMessageId()).isEqualTo("wamid.txt1");
+        mockServer.verify();
+
+        mockServer.reset();
+        EvolutionWhatsAppProviderAdapter evo = new EvolutionWhatsAppProviderAdapter(restClient);
+        ProviderConfig evoCfg = ProviderConfig.builder()
+                .code("evo-wa")
+                .type(ProviderType.EVOLUTION_API)
+                .settings(Map.of("baseUrl", "http://evo.local", "instance", "main", "apiKey", "evo_key"))
+                .build();
+        mockServer.expect(requestTo("http://evo.local/message/sendMedia/main"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.mediatype").value("document"))
+                .andExpect(jsonPath("$.fileName").value("boleto.pdf"))
+                .andRespond(withSuccess("{\"key\":{\"id\":\"EVO_DOC\"}}", MediaType.APPLICATION_JSON));
+        assertThat(evo.send(waWithPdf, evoCfg).providerMessageId()).isEqualTo("EVO_DOC");
+        mockServer.verify();
+
+        mockServer.reset();
+        NtfyPushProviderAdapter ntfy = new NtfyPushProviderAdapter(restClient);
+        ProviderConfig ntfyCfg = ProviderConfig.builder()
+                .code("ntfy-1")
+                .type(ProviderType.NTFY)
+                .settings(Map.of("baseUrl", "http://ntfy.local"))
+                .build();
+        mockServer.expect(requestTo("http://ntfy.local/alerts"))
+                .andExpect(method(HttpMethod.PUT))
+                .andExpect(header("Filename", "boleto.pdf"))
+                .andExpect(header("Message", "Novo documento"))
+                .andExpect(content().bytes("pdf-bytes".getBytes()))
+                .andRespond(withSuccess("{\"id\":\"ntfy_att\"}", MediaType.APPLICATION_JSON));
+        NotificationLog pushWithPdf = sampleLog(NotificationChannel.PUSH, "alerts").toBuilder()
+                .content(NotificationContent.builder()
+                        .subject("Documento")
+                        .body("Novo documento")
+                        .attachments(List.of(pdf))
+                        .build())
+                .build();
+        assertThat(ntfy.send(pushWithPdf, ntfyCfg).providerMessageId()).isEqualTo("ntfy_att");
+        mockServer.verify();
+
+        FcmPushProviderAdapter fcm = new FcmPushProviderAdapter(restClient);
+        ProviderConfig fcmCfg = ProviderConfig.builder()
+                .code("fcm-1")
+                .type(ProviderType.FCM)
+                .settings(Map.of("projectId", "proj-1", "accessToken", "oauth_tok"))
+                .build();
+        assertThatThrownBy(() -> fcm.send(pushWithPdf, fcmCfg))
+                .isInstanceOf(ProviderDeliveryException.class)
+                .extracting(e -> ((ProviderDeliveryException) e).isRetryable())
+                .isEqualTo(false);
+
+        mockServer.reset();
+        WebhookNotificationProviderAdapter webhook = new WebhookNotificationProviderAdapter(restClient);
+        ProviderConfig whCfg = ProviderConfig.builder()
+                .code("wh-1")
+                .type(ProviderType.WEBHOOK)
+                .settings(Map.of("url", "https://hooks.local/notify"))
+                .build();
+        mockServer.expect(requestTo("https://hooks.local/notify"))
+                .andExpect(jsonPath("$.attachments[0].filename").value("boleto.pdf"))
+                .andRespond(withSuccess("ok", MediaType.TEXT_PLAIN));
+        assertThat(webhook.send(waWithPdf, whCfg).providerMessageId()).startsWith("webhook-");
+        mockServer.verify();
+
+        MockNotificationProviderAdapter mockAdapter = new MockNotificationProviderAdapter();
+        ProviderConfig mockCfg = ProviderConfig.builder()
+                .code("mock-1").type(ProviderType.MOCK).settings(Map.of()).build();
+        assertThat(mockAdapter.send(waWithPdf, mockCfg).rawResponse()).contains("1 attachment(s)");
     }
 
     private NotificationLog sampleLog(NotificationChannel channel, String destination) {

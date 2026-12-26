@@ -22,6 +22,7 @@ public class SendNotificationValidator implements Validator<SendNotificationComm
     );
     private static final int MAX_ATTACHMENTS = 5;
     private static final int MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+    private static final int MAX_TOTAL_ATTACHMENTS_BYTES = 8 * 1024 * 1024;
 
     @Override
     public void validate(SendNotificationCommand command) {
@@ -84,6 +85,7 @@ public class SendNotificationValidator implements Validator<SendNotificationComm
         if (attachments.size() > MAX_ATTACHMENTS) {
             throw new BusinessException("Número máximo de anexos excedido (máximo: " + MAX_ATTACHMENTS + ").");
         }
+        long totalBytes = 0;
         for (NotificationAttachment attachment : attachments) {
             if (attachment.filename() == null || attachment.filename().isBlank()) {
                 throw new BusinessException("Todo anexo deve informar o nome do arquivo (filename).");
@@ -97,9 +99,18 @@ public class SendNotificationValidator implements Validator<SendNotificationComm
             } catch (IllegalArgumentException ex) {
                 throw new BusinessException("Conteúdo Base64 inválido no anexo '" + attachment.filename() + "'.", ex);
             }
+            if (decoded.length == 0) {
+                throw new BusinessException("O anexo '" + attachment.filename() + "' está vazio.");
+            }
             if (decoded.length > MAX_ATTACHMENT_BYTES) {
                 throw new BusinessException(
                         "Anexo '" + attachment.filename() + "' excede o limite de 5 MB."
+                );
+            }
+            totalBytes += decoded.length;
+            if (totalBytes > MAX_TOTAL_ATTACHMENTS_BYTES) {
+                throw new BusinessException(
+                        "O tamanho total dos anexos excede o limite de 8 MB por notificação."
                 );
             }
         }

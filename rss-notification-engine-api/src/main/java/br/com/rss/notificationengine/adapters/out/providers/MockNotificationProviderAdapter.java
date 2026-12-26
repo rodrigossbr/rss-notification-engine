@@ -1,5 +1,6 @@
 package br.com.rss.notificationengine.adapters.out.providers;
 
+import br.com.rss.notificationengine.core.domain.NotificationAttachment;
 import br.com.rss.notificationengine.core.domain.NotificationDispatchResult;
 import br.com.rss.notificationengine.core.domain.NotificationLog;
 import br.com.rss.notificationengine.core.domain.ProviderConfig;
@@ -9,6 +10,7 @@ import br.com.rss.notificationengine.core.ports.out.NotificationProviderStrategy
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.UUID;
 
 @Slf4j
@@ -33,19 +35,26 @@ public class MockNotificationProviderAdapter implements NotificationProviderStra
         }
 
         String messageId = "mock-" + UUID.randomUUID();
-        log.info("[MOCK PROVIDER: {}] Canal={} | Destino={} | Assunto={} | Corpo={} | MessageId={}",
+        List<NotificationAttachment> attachments = notification.content().safeAttachments();
+        List<String> attachmentNames = attachments.stream().map(NotificationAttachment::filename).toList();
+        log.info("[MOCK PROVIDER: {}] Canal={} | Destino={} | Assunto={} | Corpo={} | Anexos={} | MessageId={}",
                 config.getCode(),
                 notification.channel(),
                 notification.destination(),
                 notification.content().subject(),
                 notification.content().body(),
+                attachmentNames,
                 messageId);
+
+        String rawResponse = attachments.isEmpty()
+                ? "Simulated delivery OK"
+                : "Simulated delivery OK (" + attachments.size() + " attachment(s): " + attachmentNames + ")";
 
         return NotificationDispatchResult.builder()
                 .providerCode(config.getCode())
                 .providerType(ProviderType.MOCK)
                 .providerMessageId(messageId)
-                .rawResponse("Simulated delivery OK")
+                .rawResponse(rawResponse)
                 .build();
     }
 }

@@ -1,5 +1,6 @@
 package br.com.rss.notificationengine.adapters.out.providers;
 
+import br.com.rss.notificationengine.core.domain.NotificationAttachment;
 import br.com.rss.notificationengine.core.domain.NotificationDispatchResult;
 import br.com.rss.notificationengine.core.domain.NotificationLog;
 import br.com.rss.notificationengine.core.domain.ProviderConfig;
@@ -13,6 +14,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -42,6 +44,17 @@ public class WebhookNotificationProviderAdapter implements NotificationProviderS
         payload.put("body", notification.content().body());
         payload.put("html", notification.content().html());
         payload.put("metadata", notification.content().safeMetadata());
+
+        List<NotificationAttachment> attachments = notification.content().safeAttachments();
+        if (!attachments.isEmpty()) {
+            payload.put("attachments", attachments.stream()
+                    .map(att -> Map.of(
+                            "filename", att.filename(),
+                            "contentType", AttachmentMediaHelper.resolveContentType(att),
+                            "contentBase64", att.contentBase64()
+                    ))
+                    .toList());
+        }
 
         try {
             RestClient.RequestBodySpec request = notificationRestClient.post()

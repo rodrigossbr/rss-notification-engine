@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/notification_api_client.dart';
+import '../../core/config/app_config.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/notification_models.dart';
 import '../../core/models/provider_models.dart';
+import '../../core/utils/file_picker_helper.dart';
 import '../../shared/widgets/feedback_banner.dart';
 import '../../shared/widgets/status_badge.dart';
 
@@ -12,10 +14,13 @@ class SendNotificationPage extends StatefulWidget {
     super.key,
     required this.apiClient,
     required this.onOpenLogs,
+    this.filePickerOverride,
   });
 
   final NotificationApiClient apiClient;
   final VoidCallback onOpenLogs;
+  final Future<List<NotificationAttachmentPayload>> Function()?
+  filePickerOverride;
 
   @override
   State<SendNotificationPage> createState() => _SendNotificationPageState();
@@ -36,10 +41,17 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
   final _bodyController = TextEditingController();
   final _idempotencyController = TextEditingController();
 
-  final List<_MetadataRow> _metadataRows = [];
+  static const int _maxAttachments = 5;
+  static const int _maxAttachmentBytes = 5 * 1024 * 1024;
+  static const int _maxTotalAttachmentBytes = 8 * 1024 * 1024;
 
+  final List<_MetadataRow> _metadataRows = [];
+  final List<NotificationAttachmentPayload> _attachments = [];
+
+  ProviderCatalogModel? _catalog;
   List<ProviderConfigModel> _providers = const [];
   bool _loadingProviders = true;
+  bool _pickingFiles = false;
   bool _submitting = false;
   String? _error;
   List<NotificationAccepted> _acceptedResults = const [];
@@ -66,10 +78,14 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
   Future<void> _loadProviders() async {
     setState(() => _loadingProviders = true);
     try {
-      final list = await widget.apiClient.listProviders();
+      final results = await Future.wait([
+        widget.apiClient.listProviders(),
+        widget.apiClient.getProviderCatalog(),
+      ]);
       if (!mounted) return;
       setState(() {
-        _providers = list;
+        _providers = results[0] as List<ProviderConfigModel>;
+        _catalog = results[1] as ProviderCatalogModel;
         _loadingProviders = false;
       });
     } catch (_) {
@@ -88,6 +104,105 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
   bool get _supportsSubject =>
       _channel == NotificationChannel.email ||
       _channel == NotificationChannel.push;
+
+  bool get _channelSupportsAttachments {
+    final catalog = _catalog;
+    if (catalog != null) {
+      for (final ch in catalog.channels) {
+        if (ch.channel == _channel) return ch.attachmentsSupported;
+      }
+    }
+    return _channel != NotificationChannel.sms;
+  }
+
+  bool _providerTypeSupportsAttachments(ProviderType type) {
+    final catalogInfo = _catalog?.findType(type);
+    if (catalogInfo != null) return catalogInfo.attachmentsSupported;
+    return type != ProviderType.fcm && type != ProviderType.twilio;
+  }
+
+  ProviderConfigModel? get _selectedProvider {
+    if (_selectedProviderCode == null) return null;
+    for (final p in _channelProviders) {
+      if (p.code == _selectedProviderCode) return p;
+    }
+    return null;
+  }
+
+  bool get _selectedProviderSupportsAttachments {
+    if (!_channelSupportsAttachments) return false;
+    final selected = _selectedProvider;
+    if (selected != null) {
+      return _providerTypeSupportsAttachments(selected.type);
+    }
+    final available = _channelProviders;
+    if (available.isEmpty) return true;
+    return available.any((p) => _providerTypeSupportsAttachments(p.type));
+  }
+
+  int get _totalAttachmentsBytes =>
+      _attachments.fold<int>(0, (sum, att) => sum + att.sizeBytes);
+
+  IconData _iconForMime(String? contentType) {
+    final mime = (contentType ?? '').toLowerCase();
+    if (mime.startsWith('image/')) return Icons.image_outlined;
+    if (mime.startsWith('video/')) return Icons.videocam_outlined;
+    if (mime.startsWith('audio/')) return Icons.audiotrack_outlined;
+    if (mime == 'application/pdf') return Icons.picture_as_pdf_outlined;
+    return Icons.insert_drive_file_outlined;
+  }
+
+  Future<void> _pickFiles() async {
+    if (_pickingFiles || !_selectedProviderSupportsAttachments) return;
+    setState(() => _pickingFiles = true);
+
+    try {
+      final picked = widget.filePickerOverride != null
+          ? await widget.filePickerOverride!()
+          : await pickAttachmentFiles();
+      if (!mounted) return;
+
+      final warnings = <String>[];
+      var currentTotal = _totalAttachmentsBytes;
+
+      for (final file in picked) {
+        if (_attachments.length >= _maxAttachments) {
+          warnings.add('Limite de $_maxAttachments arquivos atingido.');
+          break;
+        }
+        if (file.sizeBytes <= 0 || file.contentBase64.isEmpty) {
+          warnings.add('"${file.filename}" está vazio e foi ignorado.');
+          continue;
+        }
+        if (file.sizeBytes > _maxAttachmentBytes) {
+          warnings.add('"${file.filename}" excede 5 MB.');
+          continue;
+        }
+        if (currentTotal + file.sizeBytes > _maxTotalAttachmentBytes) {
+          warnings.add(
+            '"${file.filename}" ultrapassaria o limite total de 8 MB.',
+          );
+          continue;
+        }
+        _attachments.add(file);
+        currentTotal += file.sizeBytes;
+      }
+
+      setState(() => _pickingFiles = false);
+
+      if (warnings.isNotEmpty && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(warnings.join(' '))),
+        );
+      }
+    } catch (ex) {
+      if (!mounted) return;
+      setState(() => _pickingFiles = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erro ao ler arquivo(s): $ex')),
+      );
+    }
+  }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
@@ -129,6 +244,9 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                 subject: _supportsSubject ? _subjectController.text : null,
                 body: _bodyController.text,
                 html: _channel == NotificationChannel.email && _isHtml,
+                attachments: _selectedProviderSupportsAttachments
+                    ? List.unmodifiable(_attachments)
+                    : const [],
                 metadata: metadata,
                 maxAttempts: _maxAttempts,
               ),
@@ -149,6 +267,9 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
           subject: _supportsSubject ? _subjectController.text : null,
           body: _bodyController.text,
           html: _channel == NotificationChannel.email && _isHtml,
+          attachments: _selectedProviderSupportsAttachments
+              ? List.unmodifiable(_attachments)
+              : const [],
           metadata: metadata,
           maxAttempts: _maxAttempts,
         );
@@ -285,17 +406,75 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                               avatar: Icon(ch.icon, size: 18),
                               label: Text(ch.label),
                               onSelected: (_) {
+                                final hadAttachments = _attachments.isNotEmpty;
                                 setState(() {
                                   _channel = ch;
                                   _selectedProviderCode = null;
                                   if (ch != NotificationChannel.email) {
                                     _isHtml = false;
                                   }
+                                  if (ch == NotificationChannel.sms) {
+                                    _attachments.clear();
+                                  }
                                 });
+                                if (ch == NotificationChannel.sms &&
+                                    hadAttachments) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Anexos removidos: o canal SMS não suporta envio de arquivos.',
+                                      ),
+                                    ),
+                                  );
+                                }
                               },
                             );
                           }).toList(),
                         ),
+                        if (_channel == NotificationChannel.sms &&
+                            (AppConfig.providersReadOnly ||
+                                availableProviders.isEmpty ||
+                                availableProviders.every(
+                                  (p) => p.type == ProviderType.mock,
+                                ))) ...[
+                          const SizedBox(height: 14),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(
+                                0xFFF59E0B,
+                              ).withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: const Color(
+                                  0xFFFBBF24,
+                                ).withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.warning_amber_rounded,
+                                  color: Color(0xFFFBBF24),
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    'Envio real de SMS indisponível nesta demonstração: não existe provedor 100% gratuito contínuo para SMS. O disparo será simulado via Mock e registrado normalmente no histórico.',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 18),
                         LayoutBuilder(
                           builder: (context, constraints) {
@@ -469,6 +648,167 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                               ? 'O corpo da mensagem é obrigatório'
                               : null,
                         ),
+                        const SizedBox(height: 20),
+                        Row(
+                          children: [
+                            Text(
+                              'Anexos (arquivos)',
+                              style: Theme.of(context).textTheme.labelLarge
+                                  ?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                            if (_attachments.isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              Text(
+                                '${_attachments.length}/$_maxAttachments • ${formatFileSize(_totalAttachmentsBytes)} / 8 MB',
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(color: scheme.secondary),
+                              ),
+                            ],
+                            const Spacer(),
+                            if (_channelSupportsAttachments)
+                              OutlinedButton.icon(
+                                onPressed:
+                                    (_pickingFiles ||
+                                        !_selectedProviderSupportsAttachments ||
+                                        _attachments.length >= _maxAttachments)
+                                    ? null
+                                    : _pickFiles,
+                                icon: _pickingFiles
+                                    ? const SizedBox(
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.attach_file_rounded,
+                                        size: 18,
+                                      ),
+                                label: const Text('Anexar arquivos'),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        if (!_channelSupportsAttachments)
+                          Text(
+                            'O canal ${_channel.label} não suporta envio de arquivos anexos.',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: scheme.onSurface.withValues(
+                                    alpha: 0.65,
+                                  ),
+                                ),
+                          )
+                        else if (!_selectedProviderSupportsAttachments)
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(
+                                0xFFF59E0B,
+                              ).withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: const Color(
+                                  0xFFFBBF24,
+                                ).withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.info_outline,
+                                  size: 18,
+                                  color: Color(0xFFFBBF24),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    'O provedor selecionado (${_selectedProvider?.type.label ?? _channel.label}) não suporta upload direto de arquivos. Selecione um provedor compatível (ex.: SMTP, Resend, Meta WhatsApp, Evolution API ou ntfy).',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else if (_attachments.isEmpty)
+                          Text(
+                            'Suportado em E-mail (SMTP/Resend), WhatsApp (Meta/Evolution) e Push (ntfy). Até $_maxAttachments arquivos, máx. 5 MB por arquivo e 8 MB no total.',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: scheme.onSurface.withValues(
+                                    alpha: 0.65,
+                                  ),
+                                ),
+                          )
+                        else
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (var i = 0; i < _attachments.length; i++)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: scheme.surfaceContainerHighest,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: scheme.outlineVariant,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        _iconForMime(
+                                          _attachments[i].contentType,
+                                        ),
+                                        size: 16,
+                                        color: scheme.secondary,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 260,
+                                        ),
+                                        child: Text(
+                                          '${_attachments[i].filename} (${formatFileSize(_attachments[i].sizeBytes)})',
+                                          overflow: TextOverflow.ellipsis,
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.labelMedium,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      InkWell(
+                                        borderRadius: BorderRadius.circular(12),
+                                        onTap: () {
+                                          setState(
+                                            () => _attachments.removeAt(i),
+                                          );
+                                        },
+                                        child: const Padding(
+                                          padding: EdgeInsets.all(2),
+                                          child: Icon(
+                                            Icons.close_rounded,
+                                            size: 16,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
                         const SizedBox(height: 20),
                         Row(
                           children: [

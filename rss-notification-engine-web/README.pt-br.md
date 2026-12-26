@@ -34,7 +34,7 @@ Frontend oficial do **RSS Notification Engine**, integrado a todos os endpoints 
 | **Linguagem** | Dart | 3.14 |
 | **Cliente HTTP** | `http` com decodificação UTF-8 e parser RFC 7807 `ProblemDetail` | 1.7 |
 | **Formatação & Persistência** | `intl` (datas/números PT-BR) + `shared_preferences` (tema, URL da API, `X-API-Key`) | 0.20 / 2.5 |
-| **Configuração de Ambientes** | Profiles JSON nativos via `--dart-define-from-file` (`local`, `dev`, `hml`, `prod`, `test`) | — |
+| **Configuração de Ambientes** | Profiles JSON nativos via `--dart-define-from-file` (`local`, `dev`, `hml`, `prod`, `github`, `test`) | — |
 | **Qualidade & Testes** | `flutter analyze` (`flutter_lints`) + `flutter test` (unitários e widget) | 6 testes |
 
 ---
@@ -46,7 +46,7 @@ Frontend oficial do **RSS Notification Engine**, integrado a todos os endpoints 
 - **Dashboard & Visão Geral:**
   - Hero com logotipo oficial, cards de KPIs em tempo real (`Total`, `Entregues 24h`, `Falhas/DLQ 24h`, `Provedores Ativos`) e barras de distribuição por canal, status e provedor (`GET /v1/notifications/stats`).
 - **Enviar Notificações (Único & Lote):**
-  - Seleção de canal (`EMAIL`, `PUSH`, `WHATSAPP`, `SMS`), escolha de provedor específico ou fallback automático por prioridade, `Idempotency-Key`, modo HTML, metadados chave/valor, preenchimento automático de exemplo e envio em lote (até 100 destinatários).
+  - Seleção de canal (`EMAIL`, `PUSH`, `WHATSAPP`, `SMS`), escolha de provedor específico ou fallback automático por prioridade, `Idempotency-Key`, modo HTML, **upload de múltiplos arquivos anexos** (até 5 arquivos / 5 MB por arquivo / 8 MB total para SMTP, Resend, Meta WhatsApp, Evolution API, ntfy e Webhook), metadados chave/valor, preenchimento automático de exemplo e envio em lote (até 100 destinatários).
 - **Provedores (100% MongoDB):**
   - CRUD orientado pelo catálogo dinâmico (`GET /v1/providers/catalog`, `/v1/providers`) exibindo campos obrigatórios, opcionais e segredos criptografados em AES-256-GCM.
   - **URL pronta do Webhook de retorno** (`/v1/webhooks/{code}`) com cópia rápida para os provedores suportados (`RESEND`, `META_WHATSAPP`, `EVOLUTION_API`, `TWILIO`, `WEBHOOK`).
@@ -60,15 +60,16 @@ Frontend oficial do **RSS Notification Engine**, integrado a todos os endpoints 
 
 ## Configuração de Ambientes (`config/env.<env>.json`)
 
-Espelhando os 5 profiles do backend Spring, o front disponibiliza 5 arquivos carregados nativamente via `--dart-define-from-file`:
+Espelhando os profiles do backend Spring, o front disponibiliza 6 arquivos carregados nativamente via `--dart-define-from-file`:
 
-| Ambiente | Arquivo | URL Padrão da API | Badge no Rodapé |
-| :--- | :--- | :--- | :---: |
-| `local` | [`config/env.local.json`](./config/env.local.json) | `http://localhost:8080` | `LOCAL` |
-| `dev` | [`config/env.dev.json`](./config/env.dev.json) | `http://localhost:8080` | `DEV` |
-| `hml` | [`config/env.hml.json`](./config/env.hml.json) | URL de Homologação | `HML` |
-| `prod` | [`config/env.prod.json`](./config/env.prod.json) | URL de Produção (Cloud Run) | Oculto |
-| `test` | [`config/env.test.json`](./config/env.test.json) | `http://localhost:8080` | `TEST` |
+| Ambiente | Arquivo | URL Padrão da API | Badge no Rodapé | Observações |
+| :--- | :--- | :--- | :---: | :--- |
+| `local` | [`config/env.local.json`](./config/env.local.json) | `http://localhost:8080` | `LOCAL` | Acesso completo |
+| `dev` | [`config/env.dev.json`](./config/env.dev.json) | `http://localhost:8080` | `DEV` | Acesso completo |
+| `hml` | [`config/env.hml.json`](./config/env.hml.json) | URL de Homologação | `HML` | Acesso completo |
+| `prod` | [`config/env.prod.json`](./config/env.prod.json) | URL de Produção (Cloud Run) | Oculto | Acesso completo |
+| `github` | [`config/env.github.json`](./config/env.github.json) | URL Demo (Cloud Run) | `GITHUB DEMO` | Provedores somente leitura, chaves ocultas, URL fixa e aviso de SMS Mock |
+| `test` | [`config/env.test.json`](./config/env.test.json) | `http://localhost:8080` | `TEST` | Testes automatizados |
 
 ---
 
@@ -88,9 +89,9 @@ flutter run -d chrome --dart-define-from-file=config/env.local.json
 flutter analyze
 flutter test --dart-define-from-file=config/env.test.json
 
-# Build de produção para o GitHub Pages (qualquer --dart-define sobrescreve o arquivo JSON)
+# Build de demonstração para o GitHub Pages (provedores bloqueados e chaves ocultas)
 flutter build web --release \
-  --dart-define-from-file=config/env.prod.json \
+  --dart-define-from-file=config/env.github.json \
   --base-href "/rss-notification-engine/" \
   --dart-define=APP_VERSION=0.1.1
 ```

@@ -2,6 +2,7 @@ package br.com.rss.notificationengine.core.usecase;
 
 import br.com.rss.notificationengine.adapters.out.providers.MockNotificationProviderAdapter;
 import br.com.rss.notificationengine.adapters.out.providers.ProviderStrategyRegistry;
+import br.com.rss.notificationengine.config.NotificationProperties;
 import br.com.rss.notificationengine.core.domain.NotificationDispatchResult;
 import br.com.rss.notificationengine.core.domain.NotificationLog;
 import br.com.rss.notificationengine.core.domain.NotificationSearchFilter;
@@ -13,6 +14,7 @@ import br.com.rss.notificationengine.core.domain.enums.ProviderType;
 import br.com.rss.notificationengine.core.exception.BusinessException;
 import br.com.rss.notificationengine.core.exception.DuplicateResourceException;
 import br.com.rss.notificationengine.core.exception.ProviderDeliveryException;
+import br.com.rss.notificationengine.core.exception.ProviderReadOnlyException;
 import br.com.rss.notificationengine.core.exception.ResourceNotFoundException;
 import br.com.rss.notificationengine.core.ports.out.NotificationBrokerPort;
 import br.com.rss.notificationengine.core.ports.out.NotificationLogRepositoryPort;
@@ -56,7 +58,8 @@ class ManagementAndQueryUseCasesTest {
         providerUseCase = new ManageProviderUseCase(
                 providerRepositoryPort,
                 new ProviderConfigValidator(),
-                new ProviderStrategyRegistry(List.of(new MockNotificationProviderAdapter()))
+                new ProviderStrategyRegistry(List.of(new MockNotificationProviderAdapter())),
+                new NotificationProperties()
         );
     }
 
@@ -154,5 +157,39 @@ class ManagementAndQueryUseCasesTest {
 
         when(providerRepositoryPort.existsByCode("missing")).thenReturn(false);
         assertThatThrownBy(() -> providerUseCase.delete("missing")).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void shouldEnforceReadOnlyModeAndHideAllSettings() {
+        NotificationProperties readOnlyProps = new NotificationProperties();
+        readOnlyProps.getProviders().setReadOnly(true);
+
+        ManageProviderUseCase readOnlyUseCase = new ManageProviderUseCase(
+                providerRepositoryPort,
+                new ProviderConfigValidator(),
+                new ProviderStrategyRegistry(List.of(new MockNotificationProviderAdapter())),
+                readOnlyProps
+        );
+
+        ProviderConfig sample = ProviderConfig.builder()
+                .code("resend-prod")
+                .name("Resend")
+                .channel(NotificationChannel.EMAIL)
+                .type(ProviderType.RESEND)
+                .enabled(true)
+                .priority(10)
+                .settings(Map.of("apiKey", "re_secret_987654", "from", "no-reply@rss.dev"))
+                .build();
+
+        assertThat(readOnlyUseCase.isReadOnly()).isTrue();
+        assertThat(readOnlyUseCase.maskSecrets(sample)).isEmpty();
+        assertThatThrownBy(() -> readOnlyUseCase.create(sample))
+                .isInstanceOf(ProviderReadOnlyException.class);
+        assertThatThrownBy(() -> readOnlyUseCase.update("resend-prod", sample))
+                .isInstanceOf(ProviderReadOnlyException.class);
+        assertThatThrownBy(() -> readOnlyUseCase.toggleEnabled("resend-prod", false))
+                .isInstanceOf(ProviderReadOnlyException.class);
+        assertThatThrownBy(() -> readOnlyUseCase.delete("resend-prod"))
+                .isInstanceOf(ProviderReadOnlyException.class);
     }
 }

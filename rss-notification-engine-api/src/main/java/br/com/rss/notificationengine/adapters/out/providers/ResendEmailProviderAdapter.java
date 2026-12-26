@@ -52,10 +52,14 @@ public class ResendEmailProviderAdapter implements NotificationProviderStrategy 
         List<NotificationAttachment> attachments = notification.content().safeAttachments();
         if (!attachments.isEmpty()) {
             payload.put("attachments", attachments.stream()
-                    .map(att -> Map.of(
-                            "filename", att.filename(),
-                            "content", att.contentBase64()
-                    ))
+                    .map(att -> {
+                        Map<String, String> item = new LinkedHashMap<>();
+                        item.put("filename", att.filename());
+                        item.put("content", att.contentBase64());
+                        String mime = AttachmentMediaHelper.resolveContentType(att);
+                        item.put("content_type", mime);
+                        return item;
+                    })
                     .toList());
         }
 

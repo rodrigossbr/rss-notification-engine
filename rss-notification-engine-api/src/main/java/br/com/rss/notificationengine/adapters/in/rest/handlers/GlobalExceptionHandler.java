@@ -3,6 +3,7 @@ package br.com.rss.notificationengine.adapters.in.rest.handlers;
 import br.com.rss.notificationengine.core.exception.BusinessException;
 import br.com.rss.notificationengine.core.exception.DuplicateResourceException;
 import br.com.rss.notificationengine.core.exception.ProviderDeliveryException;
+import br.com.rss.notificationengine.core.exception.ProviderReadOnlyException;
 import br.com.rss.notificationengine.core.exception.ResourceNotFoundException;
 import br.com.rss.notificationengine.core.exception.WebhookAuthenticationException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.net.URI;
 import java.time.Instant;
@@ -34,6 +36,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DuplicateResourceException.class)
     public ProblemDetail handleDuplicate(DuplicateResourceException ex, HttpServletRequest request) {
         return buildProblem(HttpStatus.CONFLICT, "Recurso duplicado", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ProviderReadOnlyException.class)
+    public ProblemDetail handleProviderReadOnly(ProviderReadOnlyException ex, HttpServletRequest request) {
+        return buildProblem(HttpStatus.FORBIDDEN, "Provedores em modo somente leitura", ex.getMessage(), request);
     }
 
     @ExceptionHandler(WebhookAuthenticationException.class)
@@ -73,6 +80,16 @@ public class GlobalExceptionHandler {
         );
         problem.setProperty("errors", fieldErrors);
         return problem;
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ProblemDetail handleMaxUploadSize(MaxUploadSizeExceededException ex, HttpServletRequest request) {
+        return buildProblem(
+                HttpStatus.CONTENT_TOO_LARGE,
+                "Arquivo muito grande",
+                "O arquivo enviado excede o limite máximo permitido (5 MB por arquivo / 8 MB no total).",
+                request
+        );
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,

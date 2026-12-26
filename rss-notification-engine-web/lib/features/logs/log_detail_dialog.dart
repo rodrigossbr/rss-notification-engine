@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/api/notification_api_client.dart';
 import '../../core/models/notification_models.dart';
+import '../../core/utils/file_picker_helper.dart';
 import '../../shared/widgets/feedback_banner.dart';
 import '../../shared/widgets/status_badge.dart';
 
@@ -155,6 +156,54 @@ class _LogDetailDialogState extends State<LogDetailDialog> {
                 ),
                 child: SelectableText(log.body ?? '(sem corpo)'),
               ),
+              if (log.attachmentsCount > 0) ...[
+                const SizedBox(height: 16),
+                Text(
+                  'Anexos (${log.attachmentsCount})',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                if (log.attachments.isEmpty)
+                  Text(
+                    '${log.attachmentsCount} arquivo(s) anexado(s) neste envio.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  )
+                else
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: log.attachments.map((att) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: scheme.outlineVariant),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.attach_file_rounded,
+                              size: 16,
+                              color: scheme.secondary,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              '${att.filename} (${att.contentType} • ${formatFileSize(att.sizeBytes)})',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
+              ],
               if (log.attempts.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 Text(

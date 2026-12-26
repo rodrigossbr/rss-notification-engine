@@ -5,11 +5,13 @@ class NotificationAttachmentPayload {
     required this.filename,
     this.contentType,
     required this.contentBase64,
+    this.sizeBytes = 0,
   });
 
   final String filename;
   final String? contentType;
   final String contentBase64;
+  final int sizeBytes;
 
   Map<String, dynamic> toJson() => {
     'filename': filename,
@@ -17,6 +19,27 @@ class NotificationAttachmentPayload {
       'contentType': contentType,
     'contentBase64': contentBase64,
   };
+}
+
+class AttachmentSummaryModel {
+  const AttachmentSummaryModel({
+    required this.filename,
+    required this.contentType,
+    required this.sizeBytes,
+  });
+
+  final String filename;
+  final String contentType;
+  final int sizeBytes;
+
+  factory AttachmentSummaryModel.fromJson(Map<String, dynamic> json) {
+    return AttachmentSummaryModel(
+      filename: (json['filename'] ?? '').toString(),
+      contentType:
+          (json['contentType'] ?? 'application/octet-stream').toString(),
+      sizeBytes: (json['sizeBytes'] as num?)?.toInt() ?? 0,
+    );
+  }
 }
 
 class NotificationSendPayload {
@@ -179,6 +202,7 @@ class NotificationLogModel {
     this.body,
     required this.html,
     required this.attachmentsCount,
+    this.attachments = const [],
     required this.metadata,
     required this.status,
     required this.attemptCount,
@@ -205,6 +229,7 @@ class NotificationLogModel {
   final String? body;
   final bool html;
   final int attachmentsCount;
+  final List<AttachmentSummaryModel> attachments;
   final Map<String, String> metadata;
   final NotificationStatus status;
   final int attemptCount;
@@ -248,6 +273,16 @@ class NotificationLogModel {
       }
     }
 
+    final rawAttachments = json['attachments'];
+    final attachments = <AttachmentSummaryModel>[];
+    if (rawAttachments is List) {
+      for (final item in rawAttachments) {
+        if (item is Map<String, dynamic>) {
+          attachments.add(AttachmentSummaryModel.fromJson(item));
+        }
+      }
+    }
+
     return NotificationLogModel(
       id: (json['id'] ?? '').toString(),
       sendId: (json['sendId'] ?? '').toString(),
@@ -259,7 +294,9 @@ class NotificationLogModel {
       subject: json['subject'] as String?,
       body: json['body'] as String?,
       html: json['html'] == true,
-      attachmentsCount: (json['attachmentsCount'] as num?)?.toInt() ?? 0,
+      attachmentsCount: (json['attachmentsCount'] as num?)?.toInt() ??
+          attachments.length,
+      attachments: attachments,
       metadata: parsedMeta,
       status: NotificationStatus.fromApi(json['status'] as String?),
       attemptCount: (json['attemptCount'] as num?)?.toInt() ?? 0,

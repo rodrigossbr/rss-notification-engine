@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/config/app_config.dart';
 import '../../core/state/app_settings_controller.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/url_launcher_helper.dart';
 
 class NavDestinationItem {
   const NavDestinationItem({
@@ -272,6 +273,8 @@ class _TopHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final compactHeader = MediaQuery.sizeOf(context).width < 680;
+    final swaggerUrl = AppConfig.resolveSwaggerUrl(settings.apiBaseUrl);
     final online = settings.apiOnline;
     final statusColor = online == null
         ? scheme.outline
@@ -308,9 +311,34 @@ class _TopHeader extends StatelessWidget {
             ),
           ),
           const Spacer(),
+          if (AppConfig.showSwaggerLink) ...[
+            if (compactHeader)
+              IconButton(
+                tooltip: 'Abrir Swagger API ($swaggerUrl)',
+                icon: const Icon(Icons.api_rounded),
+                onPressed: () => openExternalUrl(swaggerUrl),
+              )
+            else
+              Tooltip(
+                message: 'Abrir documentação interativa ($swaggerUrl)',
+                child: OutlinedButton.icon(
+                  onPressed: () => openExternalUrl(swaggerUrl),
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                  ),
+                  icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                  label: const Text('Swagger API'),
+                ),
+              ),
+            const SizedBox(width: 10),
+          ],
           InkWell(
             borderRadius: BorderRadius.circular(20),
-            onTap: onOpenSettings,
+            onTap: AppConfig.allowConnectionOverride ? onOpenSettings : null,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
@@ -354,11 +382,12 @@ class _TopHeader extends StatelessWidget {
             ),
             onPressed: settings.toggleTheme,
           ),
-          IconButton(
-            tooltip: 'Configurar conexão da API',
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: onOpenSettings,
-          ),
+          if (AppConfig.allowConnectionOverride)
+            IconButton(
+              tooltip: 'Configurar conexão da API',
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: onOpenSettings,
+            ),
         ],
       ),
     );

@@ -75,6 +75,14 @@ void main() {
           subject: 'Hello',
           body: 'World',
           html: false,
+          attachments: [
+            NotificationAttachmentPayload(
+              filename: 'fatura.pdf',
+              contentType: 'application/pdf',
+              contentBase64: 'cGRm',
+              sizeBytes: 3,
+            ),
+          ],
         ),
         idempotencyKeyHeader: 'order-123',
       );
@@ -82,6 +90,11 @@ void main() {
       expect(idempotencyHeader, 'order-123');
       expect(sentBody?['channel'], 'EMAIL');
       expect((sentBody?['content'] as Map)['body'], 'World');
+      expect(
+        (((sentBody?['content'] as Map)['attachments'] as List).first
+            as Map)['filename'],
+        'fatura.pdf',
+      );
       expect(accepted.status, NotificationStatus.queued);
     });
 
@@ -100,7 +113,14 @@ void main() {
                   'subject': 'Test',
                   'body': 'Body',
                   'html': false,
-                  'attachmentsCount': 0,
+                  'attachmentsCount': 1,
+                  'attachments': [
+                    {
+                      'filename': 'fatura.pdf',
+                      'contentType': 'application/pdf',
+                      'sizeBytes': 2048,
+                    },
+                  ],
                   'metadata': {},
                   'status': 'DELIVERED',
                   'attemptCount': 1,
@@ -156,6 +176,9 @@ void main() {
       expect(paged.content.first.usedProvider, 'smtp-mailpit');
       expect(paged.content.first.status, NotificationStatus.delivered);
       expect(paged.content.first.webhookEvents, hasLength(1));
+      expect(paged.content.first.attachmentsCount, 1);
+      expect(paged.content.first.attachments.first.filename, 'fatura.pdf');
+      expect(paged.content.first.attachments.first.sizeBytes, 2048);
       expect(paged.content.first.deliveredAt, isNotNull);
 
       expect(

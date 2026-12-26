@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/notification_api_client.dart';
+import '../../core/config/app_config.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/notification_models.dart';
 import '../../core/models/provider_models.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/url_launcher_helper.dart';
 import '../../shared/widgets/feedback_banner.dart';
 
 class HomePage extends StatefulWidget {
@@ -78,6 +80,11 @@ class _HomePageState extends State<HomePage> {
                   onSend: () => widget.onNavigate(1),
                   onProviders: () => widget.onNavigate(2),
                   onRefresh: _loadData,
+                  swaggerUrl: AppConfig.showSwaggerLink
+                      ? AppConfig.resolveSwaggerUrl(
+                          widget.apiClient.baseUrlProvider(),
+                        )
+                      : null,
                   loading: _loading,
                 ),
                 const SizedBox(height: 20),
@@ -172,12 +179,14 @@ class _HeroCard extends StatelessWidget {
     required this.onProviders,
     required this.onRefresh,
     required this.loading,
+    this.swaggerUrl,
   });
 
   final VoidCallback onSend;
   final VoidCallback onProviders;
   final VoidCallback onRefresh;
   final bool loading;
+  final String? swaggerUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -295,6 +304,15 @@ class _HeroCard extends StatelessWidget {
                           ),
                           label: const Text('Gerenciar Provedores'),
                         ),
+                        if (swaggerUrl != null)
+                          OutlinedButton.icon(
+                            onPressed: () => openExternalUrl(swaggerUrl!),
+                            icon: const Icon(
+                              Icons.open_in_new_rounded,
+                              size: 18,
+                            ),
+                            label: const Text('Swagger API'),
+                          ),
                       ],
                     ),
                   ],

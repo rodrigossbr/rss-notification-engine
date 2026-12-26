@@ -63,8 +63,8 @@ jobs:
       - name: Run unit & widget tests
         run: flutter test --dart-define-from-file=config/env.test.json
 
-      - name: Build Flutter Web (prod config)
+      - name: Build Flutter Web (github demo config)
         run: |
           flutter build web --release \
-            --dart-define-from-file=config/env.prod.json \
+            --dart-define-from-file=config/env.github.json \
             --base-href "/rss-notification-engine/"

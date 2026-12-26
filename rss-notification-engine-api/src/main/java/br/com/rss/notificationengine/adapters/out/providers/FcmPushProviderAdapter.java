@@ -31,6 +31,14 @@ public class FcmPushProviderAdapter implements NotificationProviderStrategy {
     @Override
     @SuppressWarnings("unchecked")
     public NotificationDispatchResult send(NotificationLog notification, ProviderConfig config) {
+        if (!notification.content().safeAttachments().isEmpty()) {
+            throw new ProviderDeliveryException(
+                    config.getCode(),
+                    "Firebase Cloud Messaging (FCM) não suporta envio direto de arquivos anexos. "
+                            + "Utilize o provedor ntfy ou informe uma URL pública nos metadados.",
+                    false
+            );
+        }
         String baseUrl = config.settingOrDefault("baseUrl", "https://fcm.googleapis.com").replaceAll("/+$", "");
         String projectId = config.setting("projectId");
         String accessToken = config.setting("accessToken");

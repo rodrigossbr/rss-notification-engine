@@ -38,7 +38,8 @@
 ## Endpoints
 
 ### 1. Notificações (`/v1/notifications`)
-- `POST /v1/notifications` — enfileira uma notificação (`202 Accepted`; aceita header `Idempotency-Key`)
+- `POST /v1/notifications` — enfileira uma notificação (`202 Accepted`; aceita header `Idempotency-Key` e anexos Base64 em `EMAIL`, `WHATSAPP` e `PUSH` via `ntfy`/`Webhook`)
+- `POST /v1/notifications/multipart` — enfileira notificação com upload direto de arquivos binários via `multipart/form-data` (`files`; até 5 arquivos, máx. 5 MB/arquivo e 8 MB no total)
 - `POST /v1/notifications/batch` — enfileira até 100 notificações em lote (`202 Accepted`)
 - `GET /v1/notifications` — busca paginada (`PagedModel`) com filtros (`channel`, `status`, `destination`, `sendId`, `providerCode`, `from`, `to`)
 - `GET /v1/notifications/{id}` — detalha o log completo, tentativas de entrega e eventos de webhook
@@ -83,6 +84,7 @@ Isentos do filtro `X-API-Key` para que cada provedor externo autentique com sua 
 - `hml`: exige `MONGODB_URI`, `RABBITMQ_URI` (ou `RABBITMQ_*`) e `NOTIFICATION_CRYPTO_KEY`; desabilita seed e ativa `X-API-Key` por padrão.
 - `test`: desabilita auto-startup dos listeners RabbitMQ e seed automático para testes automatizados.
 - `prod`: exige `MONGODB_URI`, `RABBITMQ_URI` (ou `RABBITMQ_*`) e `NOTIFICATION_CRYPTO_KEY`; Swagger e seed desabilitados por padrão, pronto para Cloud Run (`infra/cloud-run-service.yaml`).
+- `github`: perfil complementar da demonstração pública no GitHub Pages + Cloud Run (`SPRING_PROFILES_ACTIVE=prod,github`); bloqueia criação/edição/remoção de provedores (`403 Forbidden`), oculta totalmente chaves e configurações nas respostas da API, desabilita `X-API-Key`, habilita Swagger UI e garante automaticamente o provedor `sms-mock` caso não exista provedor SMS.
 
 ## Executando Testes e Relatórios
 

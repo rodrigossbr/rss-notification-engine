@@ -34,6 +34,7 @@ class ProviderTypeCatalogInfo {
     required this.freeTierInfo,
     required this.selfHostedCapable,
     required this.webhookSupported,
+    this.attachmentsSupported = false,
     required this.requiredSettings,
     required this.optionalSettings,
     required this.secretSettings,
@@ -45,6 +46,7 @@ class ProviderTypeCatalogInfo {
   final String freeTierInfo;
   final bool selfHostedCapable;
   final bool webhookSupported;
+  final bool attachmentsSupported;
   final List<String> requiredSettings;
   final List<String> optionalSettings;
   final List<String> secretSettings;
@@ -64,6 +66,7 @@ class ProviderTypeCatalogInfo {
       freeTierInfo: (json['freeTierInfo'] ?? '').toString(),
       selfHostedCapable: json['selfHostedCapable'] == true,
       webhookSupported: json['webhookSupported'] == true,
+      attachmentsSupported: json['attachmentsSupported'] == true,
       requiredSettings: reqRaw.map((e) => e.toString()).toList(),
       optionalSettings: optRaw.map((e) => e.toString()).toList(),
       secretSettings: secRaw.map((e) => e.toString()).toList(),
@@ -73,10 +76,12 @@ class ProviderTypeCatalogInfo {
 
 class ProviderCatalogModel {
   const ProviderCatalogModel({
+    this.providersReadOnly = false,
     required this.channels,
     required this.providerTypes,
   });
 
+  final bool providersReadOnly;
   final List<ChannelCatalogInfo> channels;
   final List<ProviderTypeCatalogInfo> providerTypes;
 
@@ -98,6 +103,7 @@ class ProviderCatalogModel {
     final typesRaw = json['providerTypes'] as List<dynamic>? ?? const [];
 
     return ProviderCatalogModel(
+      providersReadOnly: json['providersReadOnly'] == true,
       channels: channelsRaw
           .whereType<Map<String, dynamic>>()
           .map(ChannelCatalogInfo.fromJson)

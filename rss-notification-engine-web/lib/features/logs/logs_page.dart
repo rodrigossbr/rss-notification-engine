@@ -297,6 +297,40 @@ class _LogsPageState extends State<LogsPage> {
                                                     color: scheme.primary,
                                                   ),
                                             ),
+                                          if (log.attachmentsCount > 0)
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 7,
+                                                    vertical: 2,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: scheme.secondary
+                                                    .withValues(alpha: 0.14),
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(
+                                                    Icons.attach_file_rounded,
+                                                    size: 12,
+                                                    color: scheme.secondary,
+                                                  ),
+                                                  const SizedBox(width: 3),
+                                                  Text(
+                                                    '${log.attachmentsCount} anexo(s)',
+                                                    style: TextStyle(
+                                                      fontSize: 11,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: scheme.secondary,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
                                         ],
                                       ),
                                       const SizedBox(height: 6),

@@ -34,7 +34,7 @@ Official frontend for **RSS Notification Engine**, integrated with all REST endp
 | **Language** | Dart | 3.14 |
 | **HTTP Client** | `http` with UTF-8 decoding & RFC 7807 `ProblemDetail` parsing | 1.7 |
 | **Formatting & Persistence** | `intl` (PT-BR dates/numbers) + `shared_preferences` (theme, API URL, `X-API-Key`) | 0.20 / 2.5 |
-| **Environment Config** | Native `--dart-define-from-file` JSON profiles (`local`, `dev`, `hml`, `prod`, `test`) | — |
+| **Environment Config** | Native `--dart-define-from-file` JSON profiles (`local`, `dev`, `hml`, `prod`, `github`, `test`) | — |
 | **Testing & Quality** | `flutter analyze` (`flutter_lints`) + `flutter test` (unit & widget tests) | 6 tests |
 
 ---
@@ -46,7 +46,7 @@ Official frontend for **RSS Notification Engine**, integrated with all REST endp
 - **Dashboard & Overview:**
   - Branded hero overview, live KPI cards (`Total`, `Delivered 24h`, `Failed/DLQ 24h`, `Active Providers`), and breakdown progress bars by channel, status, and provider (`GET /v1/notifications/stats`).
 - **Send Notifications (Single & Batch):**
-  - Channel selector (`EMAIL`, `PUSH`, `WHATSAPP`, `SMS`), optional explicit provider override or automatic priority fallback, `Idempotency-Key`, HTML toggle, dynamic key-value metadata, one-click sample filler, and batch mode (up to 100 recipients).
+  - Channel selector (`EMAIL`, `PUSH`, `WHATSAPP`, `SMS`), optional explicit provider override or automatic priority fallback, `Idempotency-Key`, HTML toggle, **multi-file attachments** (up to 5 files / 5 MB each / 8 MB total across SMTP, Resend, Meta WhatsApp, Evolution API, ntfy, and Webhook), dynamic key-value metadata, one-click sample filler, and batch mode (up to 100 recipients).
 - **Providers (100% MongoDB):**
   - Dynamic catalog-driven CRUD (`GET /v1/providers/catalog`, `/v1/providers`) displaying required, optional, and AES-256-GCM encrypted secret fields.
   - One-click **copyable Inbound Webhook URL** (`/v1/webhooks/{code}`) for webhook-capable providers (`RESEND`, `META_WHATSAPP`, `EVOLUTION_API`, `TWILIO`, `WEBHOOK`).
@@ -60,15 +60,16 @@ Official frontend for **RSS Notification Engine**, integrated with all REST endp
 
 ## Environment Configuration (`config/env.<env>.json`)
 
-Mirroring the backend Spring profiles, the web app provides 5 environment files loaded natively via `--dart-define-from-file`:
+Mirroring the backend Spring profiles, the web app provides 6 environment files loaded natively via `--dart-define-from-file`:
 
-| Profile | File | Default API URL | Footer Env Badge |
-| :--- | :--- | :--- | :---: |
-| `local` | [`config/env.local.json`](./config/env.local.json) | `http://localhost:8080` | `LOCAL` |
-| `dev` | [`config/env.dev.json`](./config/env.dev.json) | `http://localhost:8080` | `DEV` |
-| `hml` | [`config/env.hml.json`](./config/env.hml.json) | Staging URL | `HML` |
-| `prod` | [`config/env.prod.json`](./config/env.prod.json) | Cloud Run Production URL | Hidden |
-| `test` | [`config/env.test.json`](./config/env.test.json) | `http://localhost:8080` | `TEST` |
+| Profile | File | Default API URL | Footer Env Badge | Notes |
+| :--- | :--- | :--- | :---: | :--- |
+| `local` | [`config/env.local.json`](./config/env.local.json) | `http://localhost:8080` | `LOCAL` | Full access |
+| `dev` | [`config/env.dev.json`](./config/env.dev.json) | `http://localhost:8080` | `DEV` | Full access |
+| `hml` | [`config/env.hml.json`](./config/env.hml.json) | Staging URL | `HML` | Full access |
+| `prod` | [`config/env.prod.json`](./config/env.prod.json) | Cloud Run Production URL | Hidden | Full access |
+| `github` | [`config/env.github.json`](./config/env.github.json) | Cloud Run Demo URL | `GITHUB DEMO` | Read-only providers, hidden keys, fixed API URL, SMS Mock notice |
+| `test` | [`config/env.test.json`](./config/env.test.json) | `http://localhost:8080` | `TEST` | Automated tests |
 
 ---
 
@@ -88,9 +89,9 @@ flutter run -d chrome --dart-define-from-file=config/env.local.json
 flutter analyze
 flutter test --dart-define-from-file=config/env.test.json
 
-# Production build targeting GitHub Pages (any --dart-define overrides the JSON file)
+# Public demo build targeting GitHub Pages (read-only providers & hidden keys)
 flutter build web --release \
-  --dart-define-from-file=config/env.prod.json \
+  --dart-define-from-file=config/env.github.json \
   --base-href "/rss-notification-engine/" \
   --dart-define=APP_VERSION=0.1.1
 ```

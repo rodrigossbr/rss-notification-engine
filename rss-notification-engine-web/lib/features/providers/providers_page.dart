@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/notification_api_client.dart';
+import '../../core/config/app_config.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/provider_models.dart';
 import '../../shared/widgets/feedback_banner.dart';
@@ -24,6 +25,9 @@ class _ProvidersPageState extends State<ProvidersPage> {
   NotificationChannel? _channelFilter;
   ProviderCatalogModel? _catalog;
   List<ProviderConfigModel> _providers = const [];
+
+  bool get _isReadOnly =>
+      AppConfig.providersReadOnly || (_catalog?.providersReadOnly ?? false);
 
   @override
   void initState() {
@@ -153,6 +157,8 @@ class _ProvidersPageState extends State<ProvidersPage> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final readOnly = _isReadOnly;
+
     return RefreshIndicator(
       onRefresh: _load,
       child: SingleChildScrollView(
@@ -164,6 +170,13 @@ class _ProvidersPageState extends State<ProvidersPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (readOnly) ...[
+                  const FeedbackBanner(
+                    message:
+                        'Modo demonstração (GitHub): criação, edição, remoção e visualização de chaves/credenciais dos provedores estão bloqueadas neste ambiente.',
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
@@ -188,12 +201,14 @@ class _ProvidersPageState extends State<ProvidersPage> {
                         },
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    FilledButton.icon(
-                      onPressed: _catalog == null ? null : () => _openForm(),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Novo Provedor'),
-                    ),
+                    if (!readOnly) ...[
+                      const SizedBox(width: 8),
+                      FilledButton.icon(
+                        onPressed: _catalog == null ? null : () => _openForm(),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('Novo Provedor'),
+                      ),
+                    ],
                     IconButton(
                       tooltip: 'Atualizar lista',
                       onPressed: _loading ? null : _load,
@@ -220,17 +235,26 @@ class _ProvidersPageState extends State<ProvidersPage> {
                   EmptyStateView(
                     icon: Icons.dns_outlined,
                     title: 'Nenhum provedor cadastrado',
-                    subtitle:
-                        'Cadastre um provedor no MongoDB para habilitar envios neste canal.',
-                    action: FilledButton.icon(
-                      onPressed: _catalog == null ? null : () => _openForm(),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Cadastrar Provedor'),
-                    ),
+                    subtitle: readOnly
+                        ? 'Nenhum provedor disponível neste canal no momento.'
+                        : 'Cadastre um provedor no MongoDB para habilitar envios neste canal.',
+                    action: readOnly
+                        ? null
+                        : FilledButton.icon(
+                            onPressed: _catalog == null
+                                ? null
+                                : () => _openForm(),
+                            icon: const Icon(Icons.add),
+                            label: const Text('Cadastrar Provedor'),
+                          ),
                   )
                 else
                   Column(
                     children: _providers.map((provider) {
+                      final isSmsMock =
+                          provider.channel == NotificationChannel.sms &&
+                          provider.type == ProviderType.mock;
+
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 14),
                         child: Card(
@@ -306,14 +330,83 @@ class _ProvidersPageState extends State<ProvidersPage> {
                                               ),
                                             ),
                                           ),
+                                          if (provider.channel !=
+                                                  NotificationChannel.sms &&
+                                              _catalog
+                                                      ?.findType(provider.type)
+                                                      ?.attachmentsSupported ==
+                                                  true)
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 3,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: scheme.secondary
+                                                    .withValues(alpha: 0.14),
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(
+                                                    Icons.attach_file_rounded,
+                                                    size: 12,
+                                                    color: scheme.secondary,
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    'Anexos',
+                                                    style: TextStyle(
+                                                      color: scheme.secondary,
+                                                      fontSize: 11,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
                                         ],
                                       ),
                                     ),
-                                    Switch(
-                                      value: provider.enabled,
-                                      onChanged: (v) =>
-                                          _toggleStatus(provider, v),
-                                    ),
+                                    if (readOnly)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color:
+                                              (provider.enabled
+                                                      ? const Color(0xFF10B981)
+                                                      : scheme.outline)
+                                                  .withValues(alpha: 0.14),
+                                          borderRadius: BorderRadius.circular(
+                                            16,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          provider.enabled
+                                              ? 'Ativo'
+                                              : 'Inativo',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: provider.enabled
+                                                ? const Color(0xFF34D399)
+                                                : scheme.outline,
+                                          ),
+                                        ),
+                                      )
+                                    else
+                                      Switch(
+                                        value: provider.enabled,
+                                        onChanged: (v) =>
+                                            _toggleStatus(provider, v),
+                                      ),
                                   ],
                                 ),
                                 if (provider.description != null &&
@@ -329,140 +422,223 @@ class _ProvidersPageState extends State<ProvidersPage> {
                                         ),
                                   ),
                                 ],
-                                if (provider.settings.isNotEmpty) ...[
+                                if (isSmsMock) ...[
                                   const SizedBox(height: 12),
-                                  Wrap(
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    children: provider.settings.entries.map((
-                                      entry,
-                                    ) {
-                                      return Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 5,
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 10,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(
+                                        0xFFF59E0B,
+                                      ).withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: const Color(
+                                          0xFFFBBF24,
+                                        ).withValues(alpha: 0.45),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.warning_amber_rounded,
+                                          size: 18,
+                                          color: Color(0xFFFBBF24),
                                         ),
-                                        decoration: BoxDecoration(
-                                          color: scheme.surfaceContainerHighest,
-                                          borderRadius: BorderRadius.circular(
-                                            8,
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Text(
+                                            'SMS real indisponível: não existe provedor 100% gratuito contínuo para SMS. Este canal funciona em modo simulado (Mock) apenas para demonstração.',
+                                            style: Theme.of(
+                                              context,
+                                            ).textTheme.bodySmall,
                                           ),
                                         ),
-                                        child: Text(
-                                          '${entry.key}: ${entry.value}',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .labelSmall,
-                                        ),
-                                      );
-                                    }).toList(),
+                                      ],
+                                    ),
                                   ),
+                                ],
+                                if (readOnly) ...[
+                                  const SizedBox(height: 12),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: scheme.surfaceContainerHighest,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: scheme.outlineVariant,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.lock_outline,
+                                          size: 14,
+                                          color: scheme.secondary,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          'Chaves e configurações ocultas no modo demonstração',
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.labelSmall,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ] else ...[
+                                  if (provider.settings.isNotEmpty) ...[
+                                    const SizedBox(height: 12),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: provider.settings.entries.map((
+                                        entry,
+                                      ) {
+                                        return Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 5,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color:
+                                                scheme.surfaceContainerHighest,
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            '${entry.key}: ${entry.value}',
+                                            style: Theme.of(
+                                              context,
+                                            ).textTheme.labelSmall,
+                                          ),
+                                        );
+                                      }).toList(),
+                                    ),
+                                  ],
+                                  if (_catalog
+                                          ?.findType(provider.type)
+                                          ?.webhookSupported ==
+                                      true) ...[
+                                    const SizedBox(height: 14),
+                                    Builder(
+                                      builder: (context) {
+                                        final baseUrl = widget.apiClient
+                                            .baseUrlProvider()
+                                            .trim()
+                                            .replaceAll(RegExp(r'/+$'), '');
+                                        final webhookUrl =
+                                            '$baseUrl/v1/webhooks/${provider.code}';
+                                        return Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 8,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: scheme.secondary.withValues(
+                                              alpha: 0.08,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                            border: Border.all(
+                                              color: scheme.secondary
+                                                  .withValues(alpha: 0.3),
+                                            ),
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                Icons.webhook_rounded,
+                                                size: 16,
+                                                color: scheme.secondary,
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: SelectableText(
+                                                  'Webhook: $webhookUrl',
+                                                  style: Theme.of(
+                                                    context,
+                                                  ).textTheme.labelSmall,
+                                                ),
+                                              ),
+                                              IconButton(
+                                                tooltip:
+                                                    'Copiar URL do webhook',
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                                icon: const Icon(
+                                                  Icons.copy_rounded,
+                                                  size: 16,
+                                                ),
+                                                onPressed: () {
+                                                  Clipboard.setData(
+                                                    ClipboardData(
+                                                      text: webhookUrl,
+                                                    ),
+                                                  );
+                                                  ScaffoldMessenger.of(
+                                                    context,
+                                                  ).showSnackBar(
+                                                    const SnackBar(
+                                                      content: Text(
+                                                        'URL de webhook copiada!',
+                                                      ),
+                                                    ),
+                                                  );
+                                                },
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ],
                                 ],
                                 const SizedBox(height: 14),
-                                if (_catalog?.findType(provider.type)?.webhookSupported == true) ...[
-                                  Builder(
-                                    builder: (context) {
-                                      final baseUrl = widget.apiClient
-                                          .baseUrlProvider()
-                                          .trim()
-                                          .replaceAll(RegExp(r'/+$'), '');
-                                      final webhookUrl =
-                                          '$baseUrl/v1/webhooks/${provider.code}';
-                                      return Container(
-                                        margin: const EdgeInsets.only(bottom: 12),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 8,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: scheme.secondary.withValues(
-                                            alpha: 0.08,
-                                          ),
-                                          borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(
-                                            color: scheme.secondary.withValues(
-                                              alpha: 0.3,
-                                            ),
-                                          ),
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            Icon(
-                                              Icons.webhook_rounded,
-                                              size: 16,
-                                              color: scheme.secondary,
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Expanded(
-                                              child: SelectableText(
-                                                'Webhook: $webhookUrl',
-                                                style: Theme.of(
-                                                  context,
-                                                ).textTheme.labelSmall,
-                                              ),
-                                            ),
-                                            IconButton(
-                                              tooltip: 'Copiar URL do webhook',
-                                              visualDensity:
-                                                  VisualDensity.compact,
-                                              icon: const Icon(
-                                                Icons.copy_rounded,
-                                                size: 16,
-                                              ),
-                                              onPressed: () {
-                                                Clipboard.setData(
-                                                  ClipboardData(
-                                                    text: webhookUrl,
-                                                  ),
-                                                );
-                                                ScaffoldMessenger.of(
-                                                  context,
-                                                ).showSnackBar(
-                                                  const SnackBar(
-                                                    content: Text(
-                                                      'URL de webhook copiada!',
-                                                    ),
-                                                  ),
-                                                );
-                                              },
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ],
                                 Wrap(
                                   spacing: 8,
                                   runSpacing: 8,
                                   children: [
                                     OutlinedButton.icon(
-                                      onPressed: () => _openTestDialog(provider),
+                                      onPressed: () =>
+                                          _openTestDialog(provider),
                                       icon: const Icon(
                                         Icons.bolt_rounded,
                                         size: 16,
                                       ),
                                       label: const Text('Testar envio'),
                                     ),
-                                    OutlinedButton.icon(
-                                      onPressed: () => _openForm(provider),
-                                      icon: const Icon(
-                                        Icons.edit_outlined,
-                                        size: 16,
+                                    if (!readOnly) ...[
+                                      OutlinedButton.icon(
+                                        onPressed: () => _openForm(provider),
+                                        icon: const Icon(
+                                          Icons.edit_outlined,
+                                          size: 16,
+                                        ),
+                                        label: const Text('Editar'),
                                       ),
-                                      label: const Text('Editar'),
-                                    ),
-                                    OutlinedButton.icon(
-                                      style: OutlinedButton.styleFrom(
-                                        foregroundColor: scheme.error,
+                                      OutlinedButton.icon(
+                                        style: OutlinedButton.styleFrom(
+                                          foregroundColor: scheme.error,
+                                        ),
+                                        onPressed: () =>
+                                            _deleteProvider(provider),
+                                        icon: const Icon(
+                                          Icons.delete_outline,
+                                          size: 16,
+                                        ),
+                                        label: const Text('Excluir'),
                                       ),
-                                      onPressed: () => _deleteProvider(provider),
-                                      icon: const Icon(
-                                        Icons.delete_outline,
-                                        size: 16,
-                                      ),
-                                      label: const Text('Excluir'),
-                                    ),
+                                    ],
                                   ],
                                 ),
                               ],

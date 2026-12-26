@@ -10,10 +10,15 @@ import java.util.Set;
 
 @Builder
 public record ProviderCatalogResponse(
+        boolean providersReadOnly,
         List<ChannelInfo> channels,
         List<ProviderTypeInfo> providerTypes
 ) {
     public static ProviderCatalogResponse buildDefault() {
+        return buildDefault(false);
+    }
+
+    public static ProviderCatalogResponse buildDefault(boolean providersReadOnly) {
         List<ChannelInfo> channels = Arrays.stream(NotificationChannel.values())
                 .map(c -> new ChannelInfo(
                         c,
@@ -32,13 +37,14 @@ public record ProviderCatalogResponse(
                         t.getFreeTierInfo(),
                         t.isSelfHostedCapable(),
                         t.isWebhookSupported(),
+                        t.isAttachmentsSupported(),
                         t.getRequiredSettings(),
                         t.getOptionalSettings(),
                         t.getSecretSettings()
                 ))
                 .toList();
 
-        return new ProviderCatalogResponse(channels, types);
+        return new ProviderCatalogResponse(providersReadOnly, channels, types);
     }
 
     public record ChannelInfo(
@@ -57,6 +63,7 @@ public record ProviderCatalogResponse(
             String freeTierInfo,
             boolean selfHostedCapable,
             boolean webhookSupported,
+            boolean attachmentsSupported,
             List<String> requiredSettings,
             List<String> optionalSettings,
             List<String> secretSettings

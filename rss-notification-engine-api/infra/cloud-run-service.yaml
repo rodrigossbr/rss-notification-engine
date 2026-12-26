@@ -41,7 +41,7 @@ spec:
               containerPort: 8080
           env:
             - name: SPRING_PROFILES_ACTIVE
-              value: prod
+              value: prod,github
             - name: MONGODB_URI
               valueFrom:
                 secretKeyRef:
@@ -57,14 +57,8 @@ spec:
                 secretKeyRef:
                   name: rss-notification-engine-crypto-key
                   key: latest
-            - name: NOTIFICATION_API_KEY_ENABLED
-              value: 'false'
             - name: CORS_ALLOWED_ORIGIN
               value: https://rodrigossbr.github.io
-            - name: SWAGGER_ENABLED
-              value: 'true'
-            - name: MANAGEMENT_HEALTH_MONGO_ENABLED
-              value: 'false'
           resources:
             limits:
               cpu: 1000m

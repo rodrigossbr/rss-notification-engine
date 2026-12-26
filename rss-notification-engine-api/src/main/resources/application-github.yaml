@@ -1,0 +1,20 @@
+# Profile dedicado para a demonstração pública integrada ao GitHub Pages
+# Ativado no Cloud Run via SPRING_PROFILES_ACTIVE=prod,github
+springdoc:
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+
+management:
+  health:
+    mongo:
+      enabled: ${MANAGEMENT_HEALTH_MONGO_ENABLED:false}
+
+notification:
+  security:
+    api-key-enabled: ${NOTIFICATION_API_KEY_ENABLED:false}
+  providers:
+    seed-defaults: false
+    read-only: ${NOTIFICATION_PROVIDERS_READ_ONLY:true}
+    ensure-sms-mock: ${NOTIFICATION_PROVIDERS_ENSURE_SMS_MOCK:true}

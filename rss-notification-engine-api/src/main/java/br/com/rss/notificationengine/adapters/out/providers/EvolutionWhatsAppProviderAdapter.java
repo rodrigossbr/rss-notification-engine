@@ -1,5 +1,6 @@
 package br.com.rss.notificationengine.adapters.out.providers;
 
+import br.com.rss.notificationengine.core.domain.NotificationAttachment;
 import br.com.rss.notificationengine.core.domain.NotificationDispatchResult;
 import br.com.rss.notificationengine.core.domain.NotificationLog;
 import br.com.rss.notificationengine.core.domain.ProviderConfig;
@@ -12,6 +13,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -34,27 +38,60 @@ public class EvolutionWhatsAppProviderAdapter implements NotificationProviderStr
         String apiKey = config.setting("apiKey");
         String cleanPhone = notification.destination().replaceAll("[^0-9]", "");
 
-        Map<String, Object> payload = Map.of(
-                "number", cleanPhone,
-                "text", notification.content().body()
-        );
-
         try {
-            Map<String, Object> response = notificationRestClient.post()
-                    .uri(baseUrl + "/message/sendText/" + instance)
-                    .header("apikey", apiKey)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(payload)
-                    .retrieve()
-                    .body(Map.class);
+            List<NotificationAttachment> attachments = notification.content().safeAttachments();
+            if (attachments.isEmpty()) {
+                Map<String, Object> payload = Map.of(
+                        "number", cleanPhone,
+                        "text", notification.content().body()
+                );
 
-            String id = extractEvolutionId(response);
+                Map<String, Object> response = notificationRestClient.post()
+                        .uri(baseUrl + "/message/sendText/" + instance)
+                        .header("apikey", apiKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(payload)
+                        .retrieve()
+                        .body(Map.class);
+
+                return NotificationDispatchResult.builder()
+                        .providerCode(config.getCode())
+                        .providerType(ProviderType.EVOLUTION_API)
+                        .providerMessageId(extractEvolutionId(response))
+                        .rawResponse(response != null ? response.toString() : "OK")
+                        .build();
+            }
+
+            List<String> messageIds = new ArrayList<>();
+            for (int i = 0; i < attachments.size(); i++) {
+                NotificationAttachment attachment = attachments.get(i);
+                String mimeType = AttachmentMediaHelper.resolveContentType(attachment);
+                String mediaType = AttachmentMediaHelper.classifyMediaType(mimeType);
+
+                Map<String, Object> mediaPayload = new LinkedHashMap<>();
+                mediaPayload.put("number", cleanPhone);
+                mediaPayload.put("mediatype", mediaType);
+                mediaPayload.put("mimetype", mimeType);
+                mediaPayload.put("caption", i == 0 ? notification.content().body() : "");
+                mediaPayload.put("media", attachment.contentBase64());
+                mediaPayload.put("fileName", attachment.filename());
+
+                Map<String, Object> response = notificationRestClient.post()
+                        .uri(baseUrl + "/message/sendMedia/" + instance)
+                        .header("apikey", apiKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(mediaPayload)
+                        .retrieve()
+                        .body(Map.class);
+
+                messageIds.add(extractEvolutionId(response));
+            }
 
             return NotificationDispatchResult.builder()
                     .providerCode(config.getCode())
                     .providerType(ProviderType.EVOLUTION_API)
-                    .providerMessageId(id)
-                    .rawResponse(response != null ? response.toString() : "OK")
+                    .providerMessageId(messageIds.getFirst())
+                    .rawResponse("Sent " + attachments.size() + " media attachment(s): " + messageIds)
                     .build();
         } catch (RestClientResponseException ex) {
             boolean retryable = ex.getStatusCode().value() >= 500 || ex.getStatusCode().value() == 429;

@@ -42,7 +42,7 @@ public class ProviderController {
             description = "Retorna metadados de campos obrigatórios, secretos e informações de free tier.")
     @GetMapping("/catalog")
     public ResponseEntity<ProviderCatalogResponse> getCatalog() {
-        return ResponseEntity.ok(ProviderCatalogResponse.buildDefault());
+        return ResponseEntity.ok(ProviderCatalogResponse.buildDefault(manageProviderUseCase.isReadOnly()));
     }
 
     @Operation(summary = "Listar provedores cadastrados no MongoDB")

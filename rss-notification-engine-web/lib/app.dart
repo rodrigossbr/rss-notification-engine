@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'core/api/notification_api_client.dart';
+import 'core/models/notification_models.dart';
 import 'core/state/app_settings_controller.dart';
 import 'core/theme/app_theme.dart';
 import 'features/home/home_page.dart';
@@ -16,11 +17,14 @@ class RssNotificationEngineApp extends StatefulWidget {
     required this.settings,
     required this.apiClient,
     this.checkHealthOnStart = true,
+    this.filePickerOverride,
   });
 
   final AppSettingsController settings;
   final NotificationApiClient apiClient;
   final bool checkHealthOnStart;
+  final Future<List<NotificationAttachmentPayload>> Function()?
+  filePickerOverride;
 
   @override
   State<RssNotificationEngineApp> createState() =>
@@ -97,6 +101,7 @@ class _RssNotificationEngineAppState extends State<RssNotificationEngineApp> {
         key: ValueKey('send-$_refreshToken'),
         apiClient: widget.apiClient,
         onOpenLogs: () => setState(() => _selectedIndex = 3),
+        filePickerOverride: widget.filePickerOverride,
       ),
       2 => ProvidersPage(
         key: ValueKey('providers-$_refreshToken'),

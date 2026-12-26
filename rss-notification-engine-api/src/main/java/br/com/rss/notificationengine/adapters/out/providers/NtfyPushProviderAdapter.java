@@ -1,5 +1,6 @@
 package br.com.rss.notificationengine.adapters.out.providers;
 
+import br.com.rss.notificationengine.core.domain.NotificationAttachment;
 import br.com.rss.notificationengine.core.domain.NotificationDispatchResult;
 import br.com.rss.notificationengine.core.domain.NotificationLog;
 import br.com.rss.notificationengine.core.domain.ProviderConfig;
@@ -13,6 +14,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -43,33 +46,59 @@ public class NtfyPushProviderAdapter implements NotificationProviderStrategy {
         String tags = metadata.get("tags");
 
         try {
-            RestClient.RequestBodySpec request = notificationRestClient.post()
-                    .uri(baseUrl + "/" + topic)
-                    .contentType(MediaType.TEXT_PLAIN)
-                    .header("Title", title)
-                    .header("Priority", priority);
+            List<NotificationAttachment> attachments = notification.content().safeAttachments();
+            if (attachments.isEmpty()) {
+                RestClient.RequestBodySpec request = applyCommonHeaders(
+                        notificationRestClient.post()
+                                .uri(baseUrl + "/" + topic)
+                                .contentType(MediaType.TEXT_PLAIN),
+                        title, priority, tags, token
+                );
 
-            if (tags != null && !tags.isBlank()) {
-                request = request.header("Tags", tags);
+                Map<String, Object> response = request
+                        .body(notification.content().body())
+                        .retrieve()
+                        .body(Map.class);
+
+                return NotificationDispatchResult.builder()
+                        .providerCode(config.getCode())
+                        .providerType(ProviderType.NTFY)
+                        .providerMessageId(extractNtfyId(response))
+                        .rawResponse(response != null ? response.toString() : "OK")
+                        .build();
             }
-            if (token != null && !token.isBlank()) {
-                request = request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+
+            List<String> messageIds = new ArrayList<>();
+            for (int i = 0; i < attachments.size(); i++) {
+                NotificationAttachment attachment = attachments.get(i);
+                byte[] bytes = AttachmentMediaHelper.decodeBytes(attachment);
+                String mimeType = AttachmentMediaHelper.resolveContentType(attachment);
+                String messageHeader = i == 0
+                        ? AttachmentMediaHelper.sanitizeHeaderValue(notification.content().body())
+                        : "Anexo " + (i + 1) + ": " + AttachmentMediaHelper.sanitizeHeaderValue(attachment.filename());
+
+                RestClient.RequestBodySpec request = applyCommonHeaders(
+                        notificationRestClient.put()
+                                .uri(baseUrl + "/" + topic)
+                                .contentType(MediaType.parseMediaType(mimeType))
+                                .header("Filename", AttachmentMediaHelper.sanitizeHeaderValue(attachment.filename()))
+                                .header("Message", messageHeader),
+                        title, priority, tags, token
+                );
+
+                Map<String, Object> response = request
+                        .body(bytes)
+                        .retrieve()
+                        .body(Map.class);
+
+                messageIds.add(extractNtfyId(response));
             }
-
-            Map<String, Object> response = request
-                    .body(notification.content().body())
-                    .retrieve()
-                    .body(Map.class);
-
-            String id = response != null && response.get("id") != null
-                    ? String.valueOf(response.get("id"))
-                    : "ntfy-" + UUID.randomUUID();
 
             return NotificationDispatchResult.builder()
                     .providerCode(config.getCode())
                     .providerType(ProviderType.NTFY)
-                    .providerMessageId(id)
-                    .rawResponse(response != null ? response.toString() : "OK")
+                    .providerMessageId(messageIds.getFirst())
+                    .rawResponse("Uploaded " + attachments.size() + " attachment(s) to ntfy: " + messageIds)
                     .build();
         } catch (RestClientResponseException ex) {
             boolean retryable = ex.getStatusCode().value() >= 500 || ex.getStatusCode().value() == 429;
@@ -87,5 +116,30 @@ public class NtfyPushProviderAdapter implements NotificationProviderStrategy {
                     ex
             );
         }
+    }
+
+    private RestClient.RequestBodySpec applyCommonHeaders(
+            RestClient.RequestBodySpec spec,
+            String title,
+            String priority,
+            String tags,
+            String token
+    ) {
+        RestClient.RequestBodySpec current = spec
+                .header("Title", AttachmentMediaHelper.sanitizeHeaderValue(title))
+                .header("Priority", AttachmentMediaHelper.sanitizeHeaderValue(priority));
+        if (tags != null && !tags.isBlank()) {
+            current = current.header("Tags", AttachmentMediaHelper.sanitizeHeaderValue(tags));
+        }
+        if (token != null && !token.isBlank()) {
+            current = current.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+        }
+        return current;
+    }
+
+    private String extractNtfyId(Map<String, Object> response) {
+        return response != null && response.get("id") != null
+                ? String.valueOf(response.get("id"))
+                : "ntfy-" + UUID.randomUUID();
     }
 }

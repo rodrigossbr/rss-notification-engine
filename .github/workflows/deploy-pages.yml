@@ -54,7 +54,7 @@ jobs:
             EXTRA_ARGS="--dart-define=API_BASE_URL=${OVERRIDE_API_URL}"
           fi
           flutter build web --release \
-            --dart-define-from-file=config/env.prod.json \
+            --dart-define-from-file=config/env.github.json \
             --dart-define=APP_VERSION="${{ steps.meta.outputs.version }}" \
             $EXTRA_ARGS \
             --base-href "/rss-notification-engine/"

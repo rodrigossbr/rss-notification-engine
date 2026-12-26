@@ -1,6 +1,7 @@
 package br.com.rss.notificationengine.core.usecase;
 
 import br.com.rss.notificationengine.adapters.out.providers.ProviderStrategyRegistry;
+import br.com.rss.notificationengine.config.NotificationProperties;
 import br.com.rss.notificationengine.core.domain.NotificationContent;
 import br.com.rss.notificationengine.core.domain.NotificationDispatchResult;
 import br.com.rss.notificationengine.core.domain.NotificationLog;
@@ -10,6 +11,7 @@ import br.com.rss.notificationengine.core.domain.enums.NotificationStatus;
 import br.com.rss.notificationengine.core.exception.BusinessException;
 import br.com.rss.notificationengine.core.exception.DuplicateResourceException;
 import br.com.rss.notificationengine.core.exception.ProviderDeliveryException;
+import br.com.rss.notificationengine.core.exception.ProviderReadOnlyException;
 import br.com.rss.notificationengine.core.exception.ResourceNotFoundException;
 import br.com.rss.notificationengine.core.ports.out.ProviderConfigRepositoryPort;
 import br.com.rss.notificationengine.core.validation.ProviderConfigValidator;
@@ -33,6 +35,13 @@ public class ManageProviderUseCase {
     private final ProviderConfigRepositoryPort repositoryPort;
     private final ProviderConfigValidator validator;
     private final ProviderStrategyRegistry strategyRegistry;
+    private final NotificationProperties properties;
+
+    public boolean isReadOnly() {
+        return properties != null
+                && properties.getProviders() != null
+                && properties.getProviders().isReadOnly();
+    }
 
     public List<ProviderConfig> listEffective(NotificationChannel channel) {
         List<ProviderConfig> stored = channel == null
@@ -89,6 +98,7 @@ public class ManageProviderUseCase {
     }
 
     public ProviderConfig create(ProviderConfig incoming) {
+        assertWritable();
         String normalizedCode = normalizeCode(incoming.getCode());
         if (repositoryPort.existsByCode(normalizedCode)) {
             throw new DuplicateResourceException("Já existe um provedor cadastrado com o código: " + normalizedCode);
@@ -108,6 +118,7 @@ public class ManageProviderUseCase {
     }
 
     public ProviderConfig update(String code, ProviderConfig incoming) {
+        assertWritable();
         String normalizedCode = normalizeCode(code);
         ProviderConfig existing = findByCode(normalizedCode);
 
@@ -136,6 +147,7 @@ public class ManageProviderUseCase {
     }
 
     public ProviderConfig toggleEnabled(String code, boolean enabled) {
+        assertWritable();
         String normalizedCode = normalizeCode(code);
         ProviderConfig existing = findByCode(normalizedCode);
         Instant now = Instant.now();
@@ -152,6 +164,7 @@ public class ManageProviderUseCase {
     }
 
     public void delete(String code) {
+        assertWritable();
         String normalizedCode = normalizeCode(code);
         if (!repositoryPort.existsByCode(normalizedCode)) {
             throw new ResourceNotFoundException("Provedor não encontrado: " + normalizedCode);
@@ -194,6 +207,9 @@ public class ManageProviderUseCase {
     }
 
     public Map<String, String> maskSecrets(ProviderConfig config) {
+        if (isReadOnly()) {
+            return Map.of();
+        }
         if (config.getSettings() == null || config.getSettings().isEmpty()) {
             return Map.of();
         }
@@ -208,6 +224,14 @@ public class ManageProviderUseCase {
             }
         });
         return masked;
+    }
+
+    private void assertWritable() {
+        if (isReadOnly()) {
+            throw new ProviderReadOnlyException(
+                    "Alteração de provedores desabilitada neste ambiente (modo somente leitura)."
+            );
+        }
     }
 
     private Map<String, String> mergeSettingsPreservingSecrets(

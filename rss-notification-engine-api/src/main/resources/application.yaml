@@ -6,6 +6,10 @@ spring:
   threads:
     virtual:
       enabled: true
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 10MB
   docker:
     compose:
       enabled: false
@@ -61,6 +65,8 @@ notification:
     open-on-startup: false
   providers:
     seed-defaults: ${NOTIFICATION_SEED_DEFAULT_PROVIDERS:false}
+    read-only: ${NOTIFICATION_PROVIDERS_READ_ONLY:false}
+    ensure-sms-mock: ${NOTIFICATION_PROVIDERS_ENSURE_SMS_MOCK:false}
     smtp-host: ${SMTP_HOST:localhost}
     smtp-port: ${SMTP_PORT:1025}
     smtp-from: ${SMTP_FROM:no-reply@rss-notification.local}

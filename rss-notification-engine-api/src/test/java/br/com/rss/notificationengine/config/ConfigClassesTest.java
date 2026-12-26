@@ -1,6 +1,8 @@
 package br.com.rss.notificationengine.config;
 
 import br.com.rss.notificationengine.core.domain.ProviderConfig;
+import br.com.rss.notificationengine.core.domain.enums.NotificationChannel;
+import br.com.rss.notificationengine.core.domain.enums.ProviderType;
 import br.com.rss.notificationengine.core.ports.out.ProviderConfigRepositoryPort;
 import br.com.rss.notificationengine.core.usecase.ManageProviderUseCase;
 import org.junit.jupiter.api.Test;
@@ -9,6 +11,8 @@ import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.TopicExchange;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -128,5 +132,27 @@ class ConfigClassesTest {
         runner.run(new DefaultApplicationArguments());
 
         verify(manageProviderUseCase, never()).create(any());
+    }
+
+    @Test
+    void shouldSeedDemoSmsMockOnlyWhenNoSmsProviderExists() {
+        ProviderConfigRepositoryPort repo = mock(ProviderConfigRepositoryPort.class);
+        DemoSmsMockSeedRunner runner = new DemoSmsMockSeedRunner(repo);
+
+        when(repo.findByChannel(NotificationChannel.SMS)).thenReturn(List.of());
+        runner.run(new DefaultApplicationArguments());
+
+        ArgumentCaptor<ProviderConfig> captor = ArgumentCaptor.forClass(ProviderConfig.class);
+        verify(repo).save(captor.capture());
+        assertThat(captor.getValue().getCode()).isEqualTo("sms-mock");
+        assertThat(captor.getValue().getChannel()).isEqualTo(NotificationChannel.SMS);
+        assertThat(captor.getValue().getType()).isEqualTo(ProviderType.MOCK);
+        assertThat(captor.getValue().isEnabled()).isTrue();
+
+        ProviderConfigRepositoryPort repoWithSms = mock(ProviderConfigRepositoryPort.class);
+        DemoSmsMockSeedRunner runnerWithExisting = new DemoSmsMockSeedRunner(repoWithSms);
+        when(repoWithSms.findByChannel(NotificationChannel.SMS)).thenReturn(List.of(captor.getValue()));
+        runnerWithExisting.run(new DefaultApplicationArguments());
+        verify(repoWithSms, never()).save(any());
     }
 }

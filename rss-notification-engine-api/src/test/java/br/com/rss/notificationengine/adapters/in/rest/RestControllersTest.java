@@ -6,6 +6,7 @@ import br.com.rss.notificationengine.adapters.in.rest.filters.ApiKeyAuthFilter;
 import br.com.rss.notificationengine.adapters.in.rest.filters.RequestCorrelationFilter;
 import br.com.rss.notificationengine.adapters.in.rest.handlers.GlobalExceptionHandler;
 import br.com.rss.notificationengine.config.NotificationProperties;
+import br.com.rss.notificationengine.core.domain.NotificationAttachment;
 import br.com.rss.notificationengine.core.domain.NotificationContent;
 import br.com.rss.notificationengine.core.domain.NotificationDispatchResult;
 import br.com.rss.notificationengine.core.domain.NotificationLog;
@@ -17,6 +18,7 @@ import br.com.rss.notificationengine.core.domain.enums.ProviderType;
 import br.com.rss.notificationengine.core.exception.BusinessException;
 import br.com.rss.notificationengine.core.exception.DuplicateResourceException;
 import br.com.rss.notificationengine.core.exception.ProviderDeliveryException;
+import br.com.rss.notificationengine.core.exception.ProviderReadOnlyException;
 import br.com.rss.notificationengine.core.exception.ResourceNotFoundException;
 import br.com.rss.notificationengine.core.usecase.ManageProviderUseCase;
 import br.com.rss.notificationengine.core.usecase.QueryNotificationLogUseCase;
@@ -33,10 +35,13 @@ import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -50,6 +55,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -90,7 +96,16 @@ class RestControllersTest {
                 .destination("user@rss.dev")
                 .channel(NotificationChannel.EMAIL)
                 .status(NotificationStatus.QUEUED)
-                .content(NotificationContent.builder().subject("Oi").body("Corpo").build())
+                .content(NotificationContent.builder()
+                        .subject("Oi")
+                        .body("Corpo")
+                        .attachments(List.of(NotificationAttachment.builder()
+                                .filename("comprovante.pdf")
+                                .contentType("application/pdf")
+                                .contentBase64(Base64.getEncoder()
+                                        .encodeToString("pdf".getBytes(StandardCharsets.UTF_8)))
+                                .build()))
+                        .build())
                 .createdAt(Instant.now())
                 .build();
 
@@ -135,7 +150,25 @@ class RestControllersTest {
 
         mockMvc.perform(get("/v1/notifications/" + id))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(id.toString()));
+                .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$.attachmentsCount").value(1))
+                .andExpect(jsonPath("$.attachments[0].filename").value("comprovante.pdf"))
+                .andExpect(jsonPath("$.attachments[0].sizeBytes").value(3));
+
+        MockMultipartFile filePart = new MockMultipartFile(
+                "files",
+                "nota.pdf",
+                "application/pdf",
+                "conteudo-pdf".getBytes(StandardCharsets.UTF_8)
+        );
+        mockMvc.perform(multipart("/v1/notifications/multipart")
+                        .file(filePart)
+                        .param("destination", "user@rss.dev")
+                        .param("channel", "EMAIL")
+                        .param("subject", "Nota Fiscal")
+                        .param("body", "Segue em anexo"))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.status").value("QUEUED"));
 
         mockMvc.perform(get("/v1/notifications/send/" + sendId))
                 .andExpect(status().isOk())
@@ -178,8 +211,10 @@ class RestControllersTest {
                         .rawResponse("OK")
                         .build());
 
+        when(providerUseCase.isReadOnly()).thenReturn(true);
         mockMvc.perform(get("/v1/providers/catalog"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.providersReadOnly").value(true))
                 .andExpect(jsonPath("$.channels").isArray())
                 .andExpect(jsonPath("$.providerTypes").isArray());
 
@@ -245,6 +280,12 @@ class RestControllersTest {
         when(providerUseCase.findByCode("422")).thenThrow(new BusinessException("Invalid"));
         mockMvc.perform(get("/v1/providers/422"))
                 .andExpect(status().isUnprocessableContent());
+
+        when(providerUseCase.findByCode("403"))
+                .thenThrow(new ProviderReadOnlyException("Somente leitura"));
+        mockMvc.perform(get("/v1/providers/403"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.title").value("Provedores em modo somente leitura"));
 
         when(providerUseCase.findByCode("502"))
                 .thenThrow(new ProviderDeliveryException("502", "Down", true));

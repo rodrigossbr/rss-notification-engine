@@ -31,9 +31,9 @@ public enum NotificationChannel {
     PUSH(
             "push",
             "Push Notification",
-            "Notificações push via ntfy (open-source) ou Firebase Cloud Messaging (FCM v1)",
+            "Notificações push via ntfy (open-source, com suporte a arquivos) ou Firebase Cloud Messaging (FCM v1)",
             true,
-            false
+            true
     );
 
     private final String routingSegment;

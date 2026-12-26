@@ -90,7 +90,8 @@ public record NotificationRequest(
             Boolean html,
 
             @Valid
-            @Schema(description = "Anexos em Base64 (suportado em EMAIL)")
+            @Schema(description = "Anexos em Base64 (suportado em EMAIL, WHATSAPP e PUSH via ntfy/Webhook; "
+                    + "até 5 arquivos, máx. 5 MB/arquivo e 8 MB no total)")
             List<AttachmentRequest> attachments,
 
             @Schema(description = "Metadados extras por canal/provedor (ex: priority, tags para ntfy; data para FCM)")

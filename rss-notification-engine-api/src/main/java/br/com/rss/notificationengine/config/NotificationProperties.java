@@ -60,6 +60,8 @@ public class NotificationProperties {
     @Setter
     public static class ProviderSeedProperties {
         private boolean seedDefaults = false;
+        private boolean readOnly = false;
+        private boolean ensureSmsMock = false;
         private String smtpHost = "localhost";
         private int smtpPort = 1025;
         private String smtpFrom = "no-reply@rss-notification.local";

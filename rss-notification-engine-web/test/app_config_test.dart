@@ -8,16 +8,23 @@ void main() {
       expect(AppEnvironment.fromName('DEV'), AppEnvironment.dev);
       expect(AppEnvironment.fromName('hml'), AppEnvironment.hml);
       expect(AppEnvironment.fromName('prod'), AppEnvironment.prod);
+      expect(AppEnvironment.fromName('github'), AppEnvironment.github);
       expect(AppEnvironment.fromName('test'), AppEnvironment.test);
       expect(AppEnvironment.fromName('unknown'), AppEnvironment.local);
       expect(AppEnvironment.prod.isProduction, isTrue);
+      expect(AppEnvironment.github.isGithubDemo, isTrue);
       expect(AppEnvironment.hml.isProduction, isFalse);
+      expect(AppEnvironment.hml.isGithubDemo, isFalse);
     });
 
     test('exposes valid default configuration values', () {
       expect(AppConfig.defaultApiBaseUrl, isNotEmpty);
       expect(AppConfig.apiKeyHeader, 'X-API-Key');
       expect(AppConfig.appVersion, isNotEmpty);
+      expect(
+        AppConfig.resolveSwaggerUrl('https://api.example.com/'),
+        'https://api.example.com/swagger-ui.html',
+      );
     });
   });
 }

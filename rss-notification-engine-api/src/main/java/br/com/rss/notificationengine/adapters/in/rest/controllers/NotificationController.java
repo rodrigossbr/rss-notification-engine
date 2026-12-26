@@ -7,8 +7,12 @@ import br.com.rss.notificationengine.adapters.in.rest.request.ReplayNotification
 import br.com.rss.notificationengine.adapters.in.rest.response.NotificationAcceptedResponse;
 import br.com.rss.notificationengine.adapters.in.rest.response.NotificationLogResponse;
 import br.com.rss.notificationengine.adapters.in.rest.response.NotificationStatsResponse;
+import br.com.rss.notificationengine.core.domain.NotificationAttachment;
+import br.com.rss.notificationengine.core.domain.NotificationContent;
 import br.com.rss.notificationengine.core.domain.NotificationLog;
 import br.com.rss.notificationengine.core.domain.SendNotificationCommand;
+import br.com.rss.notificationengine.core.domain.enums.NotificationChannel;
+import br.com.rss.notificationengine.core.exception.BusinessException;
 import br.com.rss.notificationengine.core.usecase.QueryNotificationLogUseCase;
 import br.com.rss.notificationengine.core.usecase.SendNotificationUseCase;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,6 +25,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.PagedModel;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -29,9 +34,16 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -52,6 +64,68 @@ public class NotificationController {
             @RequestBody @Valid NotificationRequest request
     ) {
         NotificationLog saved = sendNotificationUseCase.execute(request.toCommand(idempotencyKey));
+        return ResponseEntity.accepted().body(NotificationAcceptedResponse.fromDomain(saved));
+    }
+
+    @Operation(summary = "Enviar notificação com upload direto de arquivos (multipart/form-data)",
+            description = "Permite anexar arquivos binários diretamente (EMAIL, WHATSAPP e PUSH via ntfy) "
+                    + "sem codificar manualmente em Base64.")
+    @PostMapping(value = "/multipart", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<NotificationAcceptedResponse> sendMultipart(
+            @Parameter(description = "Chave opcional de idempotência para evitar duplicidade")
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestParam String destination,
+            @RequestParam NotificationChannel channel,
+            @RequestParam(required = false) String providerCode,
+            @RequestParam(required = false) String subject,
+            @RequestParam String body,
+            @RequestParam(defaultValue = "false") boolean html,
+            @RequestParam(required = false) Integer maxAttempts,
+            @RequestParam(required = false) UUID sendId,
+            @RequestPart(value = "files", required = false) List<MultipartFile> files
+    ) {
+        List<NotificationAttachment> attachments = new ArrayList<>();
+        if (files != null) {
+            for (MultipartFile file : files) {
+                if (file == null || file.isEmpty()) {
+                    continue;
+                }
+                try {
+                    String originalName = file.getOriginalFilename();
+                    String filename = (originalName != null && !originalName.isBlank())
+                            ? originalName.trim()
+                            : "arquivo-" + (attachments.size() + 1);
+                    String contentType = file.getContentType() != null
+                            ? file.getContentType()
+                            : MediaType.APPLICATION_OCTET_STREAM_VALUE;
+                    attachments.add(NotificationAttachment.builder()
+                            .filename(filename)
+                            .contentType(contentType)
+                            .contentBase64(Base64.getEncoder().encodeToString(file.getBytes()))
+                            .build());
+                } catch (IOException ex) {
+                    throw new BusinessException("Erro ao ler o arquivo enviado: " + ex.getMessage(), ex);
+                }
+            }
+        }
+
+        SendNotificationCommand command = SendNotificationCommand.builder()
+                .sendId(sendId)
+                .idempotencyKey(idempotencyKey)
+                .destination(destination)
+                .channel(channel)
+                .providerCode(providerCode)
+                .content(NotificationContent.builder()
+                        .subject(subject)
+                        .body(body)
+                        .html(html)
+                        .attachments(attachments)
+                        .metadata(Map.of())
+                        .build())
+                .maxAttempts(maxAttempts)
+                .build();
+
+        NotificationLog saved = sendNotificationUseCase.execute(command);
         return ResponseEntity.accepted().body(NotificationAcceptedResponse.fromDomain(saved));
     }
 
