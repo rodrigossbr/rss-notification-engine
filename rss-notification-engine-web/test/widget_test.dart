@@ -128,10 +128,10 @@ void main() {
     expect(find.text('7'), findsOneWidget);
     expect(find.text('v0.1.3'), findsOneWidget);
 
-    await tester.tap(find.text('Tema claro'));
+    await tester.tap(find.byTooltip('Alternar para tema claro'));
     await tester.pumpAndSettle();
     expect(settings.isDarkMode, isFalse);
-    expect(find.text('Tema escuro'), findsOneWidget);
+    expect(find.byTooltip('Alternar para tema escuro'), findsOneWidget);
 
     await tester.tap(find.text('Provedores'));
     await tester.pumpAndSettle();

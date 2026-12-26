@@ -29,7 +29,7 @@ public class OpenApiConfig {
                                 .url("https://github.com/rodrigossbr/rss-notification-engine"))
                         .license(new License()
                                 .name("MIT")
-                                .url("https://github.com/rodrigossbr/rss-notification-engine/blob/main/LICENSE")))
+                                .url("https://github.com/rodrigossbr/rss-notification-engine/blob/master/LICENSE")))
                 .components(new Components().addSecuritySchemes(schemeName, new SecurityScheme()
                         .type(SecurityScheme.Type.APIKEY)
                         .in(SecurityScheme.In.HEADER)

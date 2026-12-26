@@ -364,41 +364,17 @@ class _TopHeader extends StatelessWidget {
             ),
             const SizedBox(width: 8),
           ],
-          if (compactHeader)
-            IconButton(
-              tooltip: settings.isDarkMode
-                  ? 'Alternar para tema claro'
-                  : 'Alternar para tema escuro',
-              icon: Icon(
-                settings.isDarkMode
-                    ? Icons.light_mode_outlined
-                    : Icons.dark_mode_outlined,
-              ),
-              onPressed: settings.toggleTheme,
-            )
-          else
-            Tooltip(
-              message: settings.isDarkMode
-                  ? 'Alternar para tema claro'
-                  : 'Alternar para tema escuro',
-              child: OutlinedButton.icon(
-                onPressed: settings.toggleTheme,
-                style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                ),
-                icon: Icon(
-                  settings.isDarkMode
-                      ? Icons.light_mode_outlined
-                      : Icons.dark_mode_outlined,
-                  size: 16,
-                ),
-                label: Text(settings.isDarkMode ? 'Tema claro' : 'Tema escuro'),
-              ),
+          IconButton(
+            tooltip: settings.isDarkMode
+                ? 'Alternar para tema claro'
+                : 'Alternar para tema escuro',
+            icon: Icon(
+              settings.isDarkMode
+                  ? Icons.light_mode_outlined
+                  : Icons.dark_mode_outlined,
             ),
+            onPressed: settings.toggleTheme,
+          ),
           if (AppConfig.showSwaggerLink) ...[
             const SizedBox(width: 8),
             if (compactHeader)
