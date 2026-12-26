@@ -11,7 +11,7 @@
 #      Conceda roles/secretmanager.secretAccessor à Compute Engine default service account.
 #   4. Faça build/deploy manual (ou via tag Git v*.*.* no GitHub Actions):
 #        gcloud builds submit ./rss-notification-engine-api \
-#          --tag us-central1-docker.pkg.dev/rss-notification-engine/rss-apps/rss-notification-engine-api:0.1.1
+#          --tag us-central1-docker.pkg.dev/rss-notification-engine/rss-apps/rss-notification-engine-api:0.1.2
 #        gcloud run services replace rss-notification-engine-api/infra/cloud-run-service.yaml --region=us-central1
 #        gcloud run services add-iam-policy-binding rss-notification-engine-api \
 #          --region=us-central1 --member="allUsers" --role="roles/run.invoker"
@@ -35,7 +35,7 @@ spec:
       timeoutSeconds: 120
       containers:
         - name: api
-          image: us-central1-docker.pkg.dev/rss-notification-engine/rss-apps/rss-notification-engine-api:0.1.1
+          image: us-central1-docker.pkg.dev/rss-notification-engine/rss-apps/rss-notification-engine-api:0.1.2
           ports:
             - name: http1
               containerPort: 8080

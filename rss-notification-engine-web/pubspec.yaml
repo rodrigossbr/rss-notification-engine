@@ -2,7 +2,7 @@ name: rss_notification_engine_web
 description: "RSS Notification Engine Web - Painel Flutter Web para gestão de provedores, envio multi-canal e auditoria de notificações."
 publish_to: 'none'
 
-version: 0.1.1+2
+version: 0.1.2+3
 
 environment:
   sdk: ^3.14.4

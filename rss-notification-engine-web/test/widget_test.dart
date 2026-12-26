@@ -126,7 +126,7 @@ void main() {
     expect(find.text('Hub Assíncrono de Notificações Multi-Canal'), findsOneWidget);
     expect(find.text('Swagger API'), findsNWidgets(2));
     expect(find.text('7'), findsOneWidget);
-    expect(find.text('v0.1.1'), findsOneWidget);
+    expect(find.text('v0.1.2'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Alternar para tema claro'));
     await tester.pumpAndSettle();
