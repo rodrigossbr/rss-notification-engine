@@ -492,7 +492,7 @@ class _ProviderFormDialogState extends State<ProviderFormDialog> {
                   )
                 else ...[
                   for (final entry in _settingControllers.entries) ...[
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 16),
                     Builder(
                       builder: (context) {
                         final key = entry.key;
@@ -501,13 +501,17 @@ class _ProviderFormDialogState extends State<ProviderFormDialog> {
                         final isSecret =
                             info?.secretSettings.contains(key) ?? false;
                         final obscured = _obscureSecret[key] ?? false;
+                        final meta = _settingMeta(_type, key);
 
                         return TextFormField(
                           controller: entry.value,
                           obscureText: isSecret && obscured,
                           decoration: InputDecoration(
                             labelText:
-                                '$key${isRequired ? ' *' : ''}${isSecret ? ' (criptografado)' : ''}',
+                                '$key${isRequired ? ' *' : ' (opcional)'}${isSecret ? ' • criptografado' : ''}',
+                            hintText: meta?.hint,
+                            helperText: meta?.helper,
+                            helperMaxLines: 2,
                             prefixIcon: Icon(
                               isSecret ? Icons.lock_outline : Icons.tune,
                               size: 18,
@@ -600,6 +604,219 @@ class _ProviderFormDialogState extends State<ProviderFormDialog> {
         ),
       ],
     );
+  }
+}
+
+class _SettingMeta {
+  const _SettingMeta({this.hint, required this.helper});
+
+  final String? hint;
+  final String helper;
+}
+
+_SettingMeta? _settingMeta(ProviderType type, String key) {
+  switch (key) {
+    case 'baseUrl':
+      return switch (type) {
+        ProviderType.resend => const _SettingMeta(
+          hint: 'https://api.resend.com',
+          helper:
+              'Deixe vazio para usar https://api.resend.com (útil apenas para proxy ou mock).',
+        ),
+        ProviderType.ntfy => const _SettingMeta(
+          hint: 'https://ntfy.sh',
+          helper:
+              'URL do servidor ntfy (ex.: https://ntfy.sh ou http://localhost:8090 no Docker).',
+        ),
+        ProviderType.fcm => const _SettingMeta(
+          hint: 'https://fcm.googleapis.com',
+          helper:
+              'Deixe vazio para usar o endpoint oficial https://fcm.googleapis.com.',
+        ),
+        ProviderType.metaWhatsapp => const _SettingMeta(
+          hint: 'https://graph.facebook.com',
+          helper:
+              'Deixe vazio para usar o endpoint oficial https://graph.facebook.com.',
+        ),
+        ProviderType.evolutionApi => const _SettingMeta(
+          hint: 'https://sua-evolution.exemplo.com',
+          helper: 'URL base onde sua instância da Evolution API está rodando.',
+        ),
+        ProviderType.twilio => const _SettingMeta(
+          hint: 'https://api.twilio.com',
+          helper:
+              'Deixe vazio para usar o endpoint oficial https://api.twilio.com.',
+        ),
+        _ => const _SettingMeta(
+          helper: 'URL base opcional para sobrescrever o endpoint padrão.',
+        ),
+      };
+    case 'apiKey':
+      return switch (type) {
+        ProviderType.resend => const _SettingMeta(
+          hint: 're_...',
+          helper: 'Chave gerada em Resend → API Keys (permissão Sending access).',
+        ),
+        ProviderType.evolutionApi => const _SettingMeta(
+          helper: 'Chave global ou da instância configurada na Evolution API.',
+        ),
+        _ => const _SettingMeta(helper: 'Chave de autenticação da API.'),
+      };
+    case 'from':
+      return switch (type) {
+        ProviderType.resend => const _SettingMeta(
+          hint: 'onboarding@resend.dev',
+          helper:
+              'Remetente verificado. Sem domínio próprio, use onboarding@resend.dev.',
+        ),
+        _ => const _SettingMeta(
+          hint: 'no-reply@seudominio.com',
+          helper: 'Endereço de e-mail exibido como remetente.',
+        ),
+      };
+    case 'host':
+      return const _SettingMeta(
+        hint: 'smtp-relay.brevo.com ou localhost',
+        helper: 'Servidor SMTP (ex.: smtp.gmail.com, smtp-relay.brevo.com, localhost).',
+      );
+    case 'port':
+      return const _SettingMeta(
+        hint: '587 (STARTTLS), 465 (SSL) ou 1025 (Mailpit)',
+        helper: 'Porta TCP do servidor SMTP.',
+      );
+    case 'username':
+      return const _SettingMeta(
+        helper: 'Usuário/login SMTP (obrigatório quando auth=true).',
+      );
+    case 'password':
+      return const _SettingMeta(
+        helper: 'Senha ou App Password / SMTP Key do servidor SMTP.',
+      );
+    case 'auth':
+      return const _SettingMeta(
+        hint: 'true ou false',
+        helper: 'Ativa autenticação SMTP (true para Gmail/Brevo, false para Mailpit).',
+      );
+    case 'starttls':
+      return const _SettingMeta(
+        hint: 'true ou false',
+        helper: 'Ativa criptografia STARTTLS (geralmente true na porta 587).',
+      );
+    case 'ssl':
+      return const _SettingMeta(
+        hint: 'true ou false',
+        helper: 'Ativa SSL direto (geralmente true apenas na porta 465).',
+      );
+    case 'webhookSecret':
+      return switch (type) {
+        ProviderType.resend => const _SettingMeta(
+          hint: 'whsec_...',
+          helper:
+              'Signing Secret do webhook no Resend para validar assinaturas Svix.',
+        ),
+        ProviderType.metaWhatsapp => const _SettingMeta(
+          helper:
+              'App Secret (Meta → Configurações → Básico) para validar X-Hub-Signature-256.',
+        ),
+        ProviderType.evolutionApi => const _SettingMeta(
+          helper:
+              'Token enviado nos headers apikey ou X-Webhook-Secret nos callbacks.',
+        ),
+        _ => const _SettingMeta(
+          helper:
+              'Segredo opcional validado nos headers X-Webhook-Secret ou X-Webhook-Signature.',
+        ),
+      };
+    case 'webhookVerifyToken':
+      return const _SettingMeta(
+        hint: 'ex.: rss-meta-verify-2026',
+        helper:
+            'Token livre que você define aqui e repete na Meta para validar o GET hub.verify_token.',
+      );
+    case 'phoneNumberId':
+      return const _SettingMeta(
+        hint: 'ex.: 104829104829104',
+        helper:
+            'ID do número de telefone (WhatsApp → Configuração da API na Meta).',
+      );
+    case 'accessToken':
+      return switch (type) {
+        ProviderType.metaWhatsapp => const _SettingMeta(
+          hint: 'EAAG...',
+          helper: 'Token de acesso da Cloud API da Meta (temporário ou System User).',
+        ),
+        ProviderType.fcm => const _SettingMeta(
+          helper: 'Token OAuth2 Bearer com escopo firebase.messaging.',
+        ),
+        ProviderType.ntfy => const _SettingMeta(
+          hint: 'tk_...',
+          helper: 'Token Bearer opcional caso seu tópico/servidor ntfy exija autenticação.',
+        ),
+        _ => const _SettingMeta(helper: 'Token de acesso Bearer do provedor.'),
+      };
+    case 'apiVersion':
+      return const _SettingMeta(
+        hint: 'v21.0',
+        helper: 'Versão da Graph API da Meta. Deixe vazio para usar o padrão (v21.0).',
+      );
+    case 'projectId':
+      return const _SettingMeta(
+        hint: 'meu-projeto-firebase',
+        helper: 'ID do projeto no Firebase Console (usado na URL do FCM HTTP v1).',
+      );
+    case 'defaultPriority':
+      return const _SettingMeta(
+        hint: 'min, low, default, high ou urgent',
+        helper: 'Prioridade padrão das notificações push no ntfy.',
+      );
+    case 'instance':
+      return const _SettingMeta(
+        hint: 'ex.: principal',
+        helper: 'Nome da instância conectada na Evolution API.',
+      );
+    case 'accountSid':
+      return const _SettingMeta(
+        hint: 'AC...',
+        helper: 'Account SID disponível no painel inicial do Twilio.',
+      );
+    case 'authToken':
+      return const _SettingMeta(
+        helper: 'Auth Token do Twilio (usado no envio e para validar X-Twilio-Signature).',
+      );
+    case 'fromNumber':
+      return const _SettingMeta(
+        hint: '+15551234567',
+        helper: 'Número remetente Twilio em formato E.164.',
+      );
+    case 'statusCallbackUrl':
+      return const _SettingMeta(
+        hint: 'https://sua-api/v1/webhooks/twilio-sms',
+        helper:
+            'URL pública enviada ao Twilio para receber callbacks de entrega (copie acima).',
+      );
+    case 'url':
+      return const _SettingMeta(
+        hint: 'https://seu-webhook.exemplo.com/notify',
+        helper: 'Endpoint HTTP POST que receberá o JSON da notificação.',
+      );
+    case 'authHeader':
+      return const _SettingMeta(
+        hint: 'Authorization ou X-API-Key',
+        helper: 'Nome do header de autenticação enviado no POST do webhook.',
+      );
+    case 'authValue':
+      return const _SettingMeta(
+        hint: 'Bearer seu-token',
+        helper: 'Valor do header de autenticação enviado no POST do webhook.',
+      );
+    case 'simulateFailure':
+      return const _SettingMeta(
+        hint: 'true ou false',
+        helper:
+            'Se true, o Mock força erro proposital para testar retry, fallback e DLQ.',
+      );
+    default:
+      return null;
   }
 }
 

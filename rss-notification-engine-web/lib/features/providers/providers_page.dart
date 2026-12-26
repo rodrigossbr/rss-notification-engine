@@ -65,6 +65,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
 
     final saved = await showDialog<ProviderConfigModel>(
       context: context,
+      barrierDismissible: false,
       builder: (_) => ProviderFormDialog(
         apiClient: widget.apiClient,
         catalog: catalog,
@@ -141,6 +142,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
   Future<void> _openTestDialog(ProviderConfigModel provider) async {
     await showDialog<void>(
       context: context,
+      barrierDismissible: false,
       builder: (_) => ProviderTestDialog(
         apiClient: widget.apiClient,
         provider: provider,

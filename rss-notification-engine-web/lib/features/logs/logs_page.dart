@@ -88,6 +88,7 @@ class _LogsPageState extends State<LogsPage> {
   Future<void> _openDetail(NotificationLogModel log) async {
     final replayed = await showDialog<bool>(
       context: context,
+      barrierDismissible: !log.status.canReplay,
       builder: (_) => LogDetailDialog(apiClient: widget.apiClient, log: log),
     );
     if (replayed == true && mounted) {

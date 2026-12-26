@@ -75,6 +75,7 @@ class _RssNotificationEngineAppState extends State<RssNotificationEngineApp> {
   Future<void> _openSettings(BuildContext navContext) async {
     final saved = await showDialog<bool>(
       context: navContext,
+      barrierDismissible: false,
       builder: (_) => SettingsDialog(
         settings: widget.settings,
         apiClient: widget.apiClient,
