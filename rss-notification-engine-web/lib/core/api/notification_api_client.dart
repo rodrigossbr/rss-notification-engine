@@ -57,7 +57,9 @@ class NotificationApiClient {
   // --- Notifications ---
 
   Future<NotificationStatsModel> getStats() async {
-    final json = await _sendJson(() => _http.get(_uri('/v1/notifications/stats'), headers: _headers()));
+    final json = await _sendJson(
+      () => _http.get(_uri('/v1/notifications/stats'), headers: _headers()),
+    );
     return NotificationStatsModel.fromJson(json as Map<String, dynamic>);
   }
 
@@ -66,7 +68,8 @@ class NotificationApiClient {
     String? idempotencyKeyHeader,
   }) async {
     final extraHeaders = <String, String>{};
-    if (idempotencyKeyHeader != null && idempotencyKeyHeader.trim().isNotEmpty) {
+    if (idempotencyKeyHeader != null &&
+        idempotencyKeyHeader.trim().isNotEmpty) {
       extraHeaders['Idempotency-Key'] = idempotencyKeyHeader.trim();
     }
     final json = await _sendJson(
@@ -140,8 +143,8 @@ class NotificationApiClient {
     String id, {
     String? overrideProviderCode,
   }) async {
-    final body = overrideProviderCode != null &&
-            overrideProviderCode.trim().isNotEmpty
+    final body =
+        overrideProviderCode != null && overrideProviderCode.trim().isNotEmpty
         ? jsonEncode({'overrideProviderCode': overrideProviderCode.trim()})
         : jsonEncode(<String, dynamic>{});
 

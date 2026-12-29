@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/config/app_config.dart';
+import '../../core/i18n/app_i18n.dart';
 import '../../core/state/app_settings_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/url_launcher_helper.dart';
@@ -241,7 +242,7 @@ class _SideNavigation extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Segredos criptografados em AES-256-GCM no MongoDB.',
+                      AppStrings.of(context).encryptionNote,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: scheme.onSurface.withValues(alpha: 0.75),
                       ),
@@ -272,6 +273,7 @@ class _TopHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     final scheme = Theme.of(context).colorScheme;
     final compactHeader = MediaQuery.sizeOf(context).width < 680;
     final swaggerUrl = AppConfig.resolveSwaggerUrl(settings.apiBaseUrl);
@@ -282,10 +284,10 @@ class _TopHeader extends StatelessWidget {
         ? const Color(0xFF34D399)
         : scheme.error;
     final statusLabel = online == null
-        ? 'Verificando API...'
+        ? s.apiChecking
         : online
-        ? 'API Online'
-        : 'API Offline';
+        ? s.apiOnline
+        : s.apiOffline;
 
     return Container(
       height: 64,
@@ -309,9 +311,8 @@ class _TopHeader extends StatelessWidget {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
           const SizedBox(width: 12),
@@ -364,10 +365,10 @@ class _TopHeader extends StatelessWidget {
             ),
             const SizedBox(width: 8),
           ],
+          _LangTogglePill(settings: settings),
+          const SizedBox(width: 6),
           IconButton(
-            tooltip: settings.isDarkMode
-                ? 'Alternar para tema claro'
-                : 'Alternar para tema escuro',
+            tooltip: settings.isDarkMode ? s.themeToLight : s.themeToDark,
             icon: Icon(
               settings.isDarkMode
                   ? Icons.light_mode_outlined
@@ -379,13 +380,13 @@ class _TopHeader extends StatelessWidget {
             const SizedBox(width: 8),
             if (compactHeader)
               IconButton(
-                tooltip: 'Abrir Swagger API ($swaggerUrl)',
+                tooltip: s.swaggerTooltipCompact(swaggerUrl),
                 icon: const Icon(Icons.api_rounded),
                 onPressed: () => openExternalUrl(swaggerUrl),
               )
             else
               Tooltip(
-                message: 'Abrir documentação interativa ($swaggerUrl)',
+                message: s.swaggerTooltipFull(swaggerUrl),
                 child: OutlinedButton.icon(
                   onPressed: () => openExternalUrl(swaggerUrl),
                   style: OutlinedButton.styleFrom(
@@ -403,7 +404,7 @@ class _TopHeader extends StatelessWidget {
           if (AppConfig.allowConnectionOverride) ...[
             const SizedBox(width: 4),
             IconButton(
-              tooltip: 'Configurar conexão da API',
+              tooltip: s.settingsTooltip,
               icon: const Icon(Icons.settings_outlined),
               onPressed: onOpenSettings,
             ),
@@ -447,10 +448,9 @@ class _AppFooter extends StatelessWidget {
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  '© 2026 Rodrigo S. Santos • Licença MIT • RSS Notification Engine',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: muted,
-                  ),
+                  AppStrings.of(context).footerCopy,
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(color: muted),
                 ),
               ),
             ],
@@ -496,6 +496,69 @@ class _AppFooter extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _LangTogglePill extends StatelessWidget {
+  const _LangTogglePill({required this.settings});
+
+  final AppSettingsController settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final isPt = settings.lang == AppLang.pt;
+    final activeStyle = TextStyle(
+      fontSize: 11.5,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 0.4,
+      color: scheme.primary,
+    );
+    final inactiveStyle = TextStyle(
+      fontSize: 11.5,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0.4,
+      color: scheme.onSurface.withValues(alpha: 0.48),
+    );
+
+    return Semantics(
+      button: true,
+      label: s.langToggleSemantics,
+      child: Tooltip(
+        message: s.langToggleTooltip,
+        child: InkWell(
+          key: const Key('lang-toggle-button'),
+          borderRadius: BorderRadius.circular(20),
+          onTap: settings.toggleLang,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: scheme.outlineVariant),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('PT', style: isPt ? activeStyle : inactiveStyle),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    '|',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: scheme.onSurface.withValues(alpha: 0.35),
+                    ),
+                  ),
+                ),
+                Text('EN', style: !isPt ? activeStyle : inactiveStyle),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

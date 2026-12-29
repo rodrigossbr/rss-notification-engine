@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/notification_api_client.dart';
 import '../../core/config/app_config.dart';
+import '../../core/i18n/app_i18n.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/notification_models.dart';
 import '../../core/models/provider_models.dart';
@@ -111,10 +112,9 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
     });
 
     if (limitReached && mounted) {
+      final s = AppStrings.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Limite máximo de $_maxDestinations destinatários atingido.'),
-        ),
+        SnackBar(content: Text(s.maxRecipientsReached(_maxDestinations))),
       );
     }
     if (keepFocus) {
@@ -162,9 +162,7 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
   }
 
   List<ProviderConfigModel> get _channelProviders {
-    return _providers
-        .where((p) => p.channel == _channel && p.enabled)
-        .toList()
+    return _providers.where((p) => p.channel == _channel && p.enabled).toList()
       ..sort((a, b) => a.priority.compareTo(b.priority));
   }
 
@@ -229,26 +227,25 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
           : await pickAttachmentFiles();
       if (!mounted) return;
 
+      final s = AppStrings.of(context);
       final warnings = <String>[];
       var currentTotal = _totalAttachmentsBytes;
 
       for (final file in picked) {
         if (_attachments.length >= _maxAttachments) {
-          warnings.add('Limite de $_maxAttachments arquivos atingido.');
+          warnings.add(s.maxAttachmentsWarning(_maxAttachments));
           break;
         }
         if (file.sizeBytes <= 0 || file.contentBase64.isEmpty) {
-          warnings.add('"${file.filename}" está vazio e foi ignorado.');
+          warnings.add(s.emptyFileWarning(file.filename));
           continue;
         }
         if (file.sizeBytes > _maxAttachmentBytes) {
-          warnings.add('"${file.filename}" excede 5 MB.');
+          warnings.add(s.fileTooLargeWarning(file.filename));
           continue;
         }
         if (currentTotal + file.sizeBytes > _maxTotalAttachmentBytes) {
-          warnings.add(
-            '"${file.filename}" ultrapassaria o limite total de 8 MB.',
-          );
+          warnings.add(s.totalSizeWarning(file.filename));
           continue;
         }
         _attachments.add(file);
@@ -258,16 +255,15 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
       setState(() => _pickingFiles = false);
 
       if (warnings.isNotEmpty && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(warnings.join(' '))),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(warnings.join(' '))));
       }
     } catch (ex) {
       if (!mounted) return;
+      final s = AppStrings.of(context);
       setState(() => _pickingFiles = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erro ao ler arquivo(s): $ex')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(s.readFilesError(ex))));
     }
   }
 
@@ -346,12 +342,13 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
       }
 
       if (mounted) {
+        final s = AppStrings.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               isBatch
-                  ? '${_acceptedResults.length} notificações enfileiradas no RabbitMQ!'
-                  : 'Notificação aceita e enfileirada no RabbitMQ!',
+                  ? s.batchQueuedToast(_acceptedResults.length)
+                  : s.singleQueuedToast,
             ),
           ),
         );
@@ -366,33 +363,34 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
   }
 
   void _fillExample() {
+    final s = AppStrings.of(context);
     setState(() {
       _destinations.clear();
       _destinationInputController.clear();
       switch (_channel) {
         case NotificationChannel.email:
-          _destinations.add('destinatario@exemplo.com');
-          _subjectController.text = 'Bem-vindo ao RSS Notification Engine';
+          _destinations.add(s.sampleEmailDest);
+          _subjectController.text = s.sampleEmailSubject;
           _bodyController.text = _isHtml
-              ? '<h2>Olá!</h2><p>Esta é uma notificação enviada via <strong>RSS Notification Engine</strong>.</p>'
-              : 'Olá! Esta é uma notificação enviada via RSS Notification Engine.';
+              ? s.sampleEmailHtml
+              : s.sampleEmailText;
         case NotificationChannel.push:
           _destinations.add('rss-alerts');
-          _subjectController.text = 'Alerta do Sistema';
-          _bodyController.text = 'Deploy concluído com sucesso no ambiente!';
+          _subjectController.text = s.samplePushSubject;
+          _bodyController.text = s.samplePushBody;
         case NotificationChannel.whatsapp:
           _destinations.add('+5551999999999');
-          _bodyController.text =
-              'Olá! Seu pedido #1024 foi confirmado e está em preparação.';
+          _bodyController.text = s.sampleWhatsappBody;
         case NotificationChannel.sms:
           _destinations.add('+5551999999999');
-          _bodyController.text = 'Seu código de verificação RSS é 482910.';
+          _bodyController.text = s.sampleSmsBody;
       }
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     final scheme = Theme.of(context).colorScheme;
     final availableProviders = _channelProviders;
 
@@ -408,7 +406,7 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Adicione 1 ou mais destinatários — envios múltiplos são automaticamente despachados em lote.',
+                      s.sendIntro,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: scheme.onSurface.withValues(alpha: 0.72),
                       ),
@@ -418,7 +416,7 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                   OutlinedButton.icon(
                     onPressed: _fillExample,
                     icon: const Icon(Icons.auto_fix_high_outlined, size: 18),
-                    label: const Text('Preencher exemplo'),
+                    label: Text(s.fillExample),
                   ),
                 ],
               ),
@@ -436,7 +434,7 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '1. Canal & Roteamento',
+                          s.step1ChannelRouting,
                           style: Theme.of(context).textTheme.titleSmall
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
@@ -449,7 +447,7 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                             return ChoiceChip(
                               selected: selected,
                               avatar: Icon(ch.icon, size: 18),
-                              label: Text(ch.label),
+                              label: Text(s.channelLabel(ch)),
                               onSelected: (_) {
                                 final hadAttachments = _attachments.isNotEmpty;
                                 setState(() {
@@ -465,10 +463,8 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                                 if (ch == NotificationChannel.sms &&
                                     hadAttachments) {
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Anexos removidos: o canal SMS não suporta envio de arquivos.',
-                                      ),
+                                    SnackBar(
+                                      content: Text(s.smsAttachmentsRemoved),
                                     ),
                                   );
                                 }
@@ -490,14 +486,12 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                               vertical: 12,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(
-                                0xFFF59E0B,
-                              ).withValues(alpha: 0.14),
+                              color: const Color(0xFFF59E0B)
+                                  .withValues(alpha: 0.14),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
-                                color: const Color(
-                                  0xFFFBBF24,
-                                ).withValues(alpha: 0.45),
+                                color: const Color(0xFFFBBF24)
+                                    .withValues(alpha: 0.45),
                               ),
                             ),
                             child: Row(
@@ -514,10 +508,10 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Text(
-                                    'Envio real de SMS indisponível nesta demonstração: não existe provedor 100% gratuito contínuo para SMS. O disparo será simulado via Mock e registrado normalmente no histórico.',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.bodySmall,
+                                    s.smsDemoNotice,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
                                   ),
                                 ),
                               ],
@@ -528,61 +522,62 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                         LayoutBuilder(
                           builder: (context, constraints) {
                             final wide = constraints.maxWidth >= 680;
-                            final providerField =
-                                DropdownButtonFormField<String?>(
-                                  key: ValueKey(
-                                    '${_channel.apiValue}-${availableProviders.length}',
-                                  ),
-                                  isExpanded: true,
-                                  initialValue: availableProviders.any(
-                                        (p) => p.code == _selectedProviderCode,
+                            final providerField = DropdownButtonFormField<String?>(
+                              key: ValueKey(
+                                '${_channel.apiValue}-${availableProviders.length}-${s.lang.code}',
+                              ),
+                              isExpanded: true,
+                              initialValue:
+                                  availableProviders.any(
+                                    (p) => p.code == _selectedProviderCode,
+                                  )
+                                  ? _selectedProviderCode
+                                  : null,
+                              decoration: InputDecoration(
+                                labelText: s.providerOptionalLabel,
+                                helperText: _loadingProviders
+                                    ? s.loadingProviders
+                                    : availableProviders.isEmpty
+                                    ? s.noActiveProvidersFor(
+                                        s.channelLabel(_channel),
                                       )
-                                      ? _selectedProviderCode
-                                      : null,
-                                  decoration: InputDecoration(
-                                    labelText: 'Provedor (opcional)',
-                                    helperText: _loadingProviders
-                                        ? 'Carregando provedores...'
-                                        : availableProviders.isEmpty
-                                        ? 'Nenhum provedor ativo para ${_channel.label}'
-                                        : 'Omita para usar prioridade e fallback automático',
+                                    : s.providerAutoHelper,
+                              ),
+                              items: [
+                                DropdownMenuItem<String?>(
+                                  value: null,
+                                  child: Text(
+                                    s.providerAutoOption,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  items: [
-                                    const DropdownMenuItem<String?>(
-                                      value: null,
-                                      child: Text(
-                                        'Automático (prioridade + fallback)',
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
+                                ),
+                                ...availableProviders.map(
+                                  (p) => DropdownMenuItem<String?>(
+                                    value: p.code,
+                                    child: Text(
+                                      '${p.name} (${p.code}) • prio ${p.priority}',
+                                      overflow: TextOverflow.ellipsis,
                                     ),
-                                    ...availableProviders.map(
-                                      (p) => DropdownMenuItem<String?>(
-                                        value: p.code,
-                                        child: Text(
-                                          '${p.name} (${p.code}) • prio ${p.priority}',
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                  onChanged: (value) => setState(
-                                    () => _selectedProviderCode = value,
                                   ),
-                                );
+                                ),
+                              ],
+                              onChanged: (value) =>
+                                  setState(() => _selectedProviderCode = value),
+                            );
 
                             final attemptsField = DropdownButtonFormField<int>(
                               isExpanded: true,
                               initialValue: _maxAttempts,
-                              decoration: const InputDecoration(
-                                labelText: 'Máx. tentativas (retry)',
-                                helperText: 'Backoff exponencial + DLQ',
+                              decoration: InputDecoration(
+                                labelText: s.maxAttemptsLabel,
+                                helperText: s.maxAttemptsHelper,
                               ),
                               items: List.generate(
                                 10,
                                 (i) => DropdownMenuItem(
                                   value: i + 1,
                                   child: Text(
-                                    '${i + 1} tentativa(s)',
+                                    s.attemptsOption(i + 1),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
@@ -615,7 +610,7 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                         const Divider(),
                         const SizedBox(height: 18),
                         Text(
-                          '2. Destinatários & Conteúdo',
+                          s.step2RecipientsContent,
                           style: Theme.of(context).textTheme.titleSmall
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
@@ -626,10 +621,10 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                                 _destinationInputController.text
                                     .trim()
                                     .isEmpty) {
-                              return 'Informe ao menos um destinatário';
+                              return s.recipientRequiredError;
                             }
                             if (_destinations.length > _maxDestinations) {
-                              return 'O limite máximo é de $_maxDestinations destinatários';
+                              return s.maxRecipientsError(_maxDestinations);
                             }
                             return null;
                           },
@@ -641,13 +636,14 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                                 InputDecorator(
                                   isFocused: _destinationFocusNode.hasFocus,
                                   decoration: InputDecoration(
-                                    labelText:
-                                        'Destinatários (${_channel.label})',
+                                    labelText: s.recipientsFieldLabel(
+                                      s.channelLabel(_channel),
+                                    ),
                                     prefixIcon: Icon(_channel.icon, size: 18),
                                     errorText: fieldState.errorText,
                                     helperText: hasError
                                         ? null
-                                        : 'Digite e pressione Enter, vírgula ou ponto e vírgula para adicionar vários (até $_maxDestinations)',
+                                        : s.recipientsHelper(_maxDestinations),
                                     suffixIcon: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
@@ -659,10 +655,10 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                                                 _destinations,
                                               );
                                             },
-                                            child: const Text('Limpar'),
+                                            child: Text(s.clear),
                                           ),
                                         IconButton(
-                                          tooltip: 'Adicionar destinatário',
+                                          tooltip: s.addRecipientTooltip,
                                           icon: const Icon(
                                             Icons.add_circle_outline,
                                             size: 20,
@@ -723,8 +719,8 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                                                   vertical: 6,
                                                 ),
                                             hintText: _destinations.isEmpty
-                                                ? _channel.destinationHint
-                                                : 'Adicionar outro...',
+                                                ? s.channelHint(_channel)
+                                                : s.addAnotherHint,
                                           ),
                                           onChanged: (value) {
                                             _onDestinationInputChanged(value);
@@ -746,8 +742,11 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                                   const SizedBox(height: 6),
                                   Text(
                                     _destinations.length == 1
-                                        ? '1 destinatário (envio único)'
-                                        : '${_destinations.length}/$_maxDestinations destinatários (envio em lote automático)',
+                                        ? s.singleRecipientCounter
+                                        : s.batchRecipientsCounter(
+                                            _destinations.length,
+                                            _maxDestinations,
+                                          ),
                                     style: Theme.of(context)
                                         .textTheme
                                         .labelSmall
@@ -762,11 +761,10 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                           const SizedBox(height: 14),
                           TextFormField(
                             controller: _idempotencyController,
-                            decoration: const InputDecoration(
-                              labelText: 'Idempotency-Key (opcional)',
-                              hintText: 'Ex.: pedido-1024-confirmacao',
-                              helperText:
-                                  'Evita envios duplicados se a mesma requisição for reenviada',
+                            decoration: InputDecoration(
+                              labelText: s.idempotencyLabel,
+                              hintText: s.idempotencyHint,
+                              helperText: s.idempotencyHelper,
                             ),
                           ),
                         ],
@@ -776,9 +774,9 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                             controller: _subjectController,
                             decoration: InputDecoration(
                               labelText: _channel == NotificationChannel.email
-                                  ? 'Assunto'
-                                  : 'Título do Push',
-                              hintText: 'Ex.: Atualização da sua conta',
+                                  ? s.subjectLabel
+                                  : s.pushTitleLabel,
+                              hintText: s.subjectHint,
                             ),
                           ),
                         ],
@@ -786,10 +784,8 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                           const SizedBox(height: 10),
                           SwitchListTile(
                             contentPadding: EdgeInsets.zero,
-                            title: const Text('Corpo em HTML'),
-                            subtitle: const Text(
-                              'Ative para enviar marcação HTML pronta no e-mail',
-                            ),
+                            title: Text(s.htmlBodyTitle),
+                            subtitle: Text(s.htmlBodySubtitle),
                             value: _isHtml,
                             onChanged: (v) => setState(() => _isHtml = v),
                           ),
@@ -800,20 +796,20 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                           maxLines: 6,
                           decoration: InputDecoration(
                             labelText: _isHtml
-                                ? 'Corpo HTML da mensagem'
-                                : 'Corpo da mensagem',
-                            hintText: 'Digite o conteúdo pronto para envio...',
+                                ? s.htmlBodyFieldLabel
+                                : s.bodyFieldLabel,
+                            hintText: s.bodyFieldHint,
                             alignLabelWithHint: true,
                           ),
                           validator: (v) => (v == null || v.trim().isEmpty)
-                              ? 'O corpo da mensagem é obrigatório'
+                              ? s.bodyRequiredError
                               : null,
                         ),
                         const SizedBox(height: 20),
                         Row(
                           children: [
                             Text(
-                              'Anexos (arquivos)',
+                              s.attachmentsHeading,
                               style: Theme.of(context).textTheme.labelLarge
                                   ?.copyWith(fontWeight: FontWeight.w600),
                             ),
@@ -846,14 +842,14 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                                         Icons.attach_file_rounded,
                                         size: 18,
                                       ),
-                                label: const Text('Anexar arquivos'),
+                                label: Text(s.attachFilesBtn),
                               ),
                           ],
                         ),
                         const SizedBox(height: 6),
                         if (!_channelSupportsAttachments)
                           Text(
-                            'O canal ${_channel.label} não suporta envio de arquivos anexos.',
+                            s.channelNoAttachments(s.channelLabel(_channel)),
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
                                   color: scheme.onSurface.withValues(
@@ -869,14 +865,12 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                               vertical: 10,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(
-                                0xFFF59E0B,
-                              ).withValues(alpha: 0.14),
+                              color: const Color(0xFFF59E0B)
+                                  .withValues(alpha: 0.14),
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                color: const Color(
-                                  0xFFFBBF24,
-                                ).withValues(alpha: 0.45),
+                                color: const Color(0xFFFBBF24)
+                                    .withValues(alpha: 0.45),
                               ),
                             ),
                             child: Row(
@@ -893,10 +887,13 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
-                                    'O provedor selecionado (${_selectedProvider?.type.label ?? _channel.label}) não suporta upload direto de arquivos. Selecione um provedor compatível (ex.: SMTP, Resend, Meta WhatsApp, Evolution API ou ntfy).',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.bodySmall,
+                                    s.providerNoAttachments(
+                                      _selectedProvider?.type.label ??
+                                          s.channelLabel(_channel),
+                                    ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
                                   ),
                                 ),
                               ],
@@ -904,7 +901,7 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                           )
                         else if (_attachments.isEmpty)
                           Text(
-                            'Suportado em E-mail (SMTP/Resend), WhatsApp (Meta/Evolution) e Push (ntfy). Até $_maxAttachments arquivos, máx. 5 MB por arquivo e 8 MB no total.',
+                            s.attachmentsHelper(_maxAttachments),
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
                                   color: scheme.onSurface.withValues(
@@ -948,9 +945,9 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                                         child: Text(
                                           '${_attachments[i].filename} (${formatFileSize(_attachments[i].sizeBytes)})',
                                           overflow: TextOverflow.ellipsis,
-                                          style: Theme.of(
-                                            context,
-                                          ).textTheme.labelMedium,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .labelMedium,
                                         ),
                                       ),
                                       const SizedBox(width: 4),
@@ -978,7 +975,7 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                         Row(
                           children: [
                             Text(
-                              'Metadados extras (opcional)',
+                              s.metadataHeading,
                               style: Theme.of(context).textTheme.labelLarge
                                   ?.copyWith(fontWeight: FontWeight.w600),
                             ),
@@ -990,13 +987,13 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                                 );
                               },
                               icon: const Icon(Icons.add, size: 18),
-                              label: const Text('Adicionar chave'),
+                              label: Text(s.addKeyBtn),
                             ),
                           ],
                         ),
                         if (_metadataRows.isEmpty)
                           Text(
-                            'Ex.: priority/tags para ntfy ou chaves customizadas para FCM/Webhook.',
+                            s.metadataHelper,
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
                                   color: scheme.onSurface.withValues(
@@ -1012,8 +1009,8 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                                 Expanded(
                                   child: TextField(
                                     controller: _metadataRows[i].keyController,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Chave',
+                                    decoration: InputDecoration(
+                                      labelText: s.keyLabel,
                                       hintText: 'priority',
                                     ),
                                   ),
@@ -1023,14 +1020,14 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                                   child: TextField(
                                     controller:
                                         _metadataRows[i].valueController,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Valor',
+                                    decoration: InputDecoration(
+                                      labelText: s.valueLabel,
                                       hintText: 'high',
                                     ),
                                   ),
                                 ),
                                 IconButton(
-                                  tooltip: 'Remover',
+                                  tooltip: s.remove,
                                   onPressed: () {
                                     setState(() {
                                       final removed = _metadataRows.removeAt(i);
@@ -1059,8 +1056,10 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                                   : const Icon(Icons.send_rounded, size: 18),
                               label: Text(
                                 _effectiveDestinationCount > 1
-                                    ? 'Enfileirar ($_effectiveDestinationCount destinatários)'
-                                    : 'Enfileirar Notificação',
+                                    ? s.queueBatchBtn(
+                                        _effectiveDestinationCount,
+                                      )
+                                    : s.queueSingleBtn,
                               ),
                             ),
                           ],
@@ -1086,7 +1085,7 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                             ),
                             const SizedBox(width: 10),
                             Text(
-                              'Aceito pela API (202 Accepted)',
+                              s.acceptedHeading,
                               style: Theme.of(context).textTheme.titleSmall
                                   ?.copyWith(fontWeight: FontWeight.w700),
                             ),
@@ -1094,7 +1093,7 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                             TextButton.icon(
                               onPressed: widget.onOpenLogs,
                               icon: const Icon(Icons.history, size: 18),
-                              label: const Text('Acompanhar nos Logs'),
+                              label: Text(s.trackInLogs),
                             ),
                           ],
                         ),

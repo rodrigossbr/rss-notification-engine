@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/api/notification_api_client.dart';
+import '../../core/i18n/app_i18n.dart';
 import '../../core/models/notification_models.dart';
 import '../../core/utils/file_picker_helper.dart';
 import '../../shared/widgets/feedback_banner.dart';
@@ -58,6 +59,7 @@ class _LogDetailDialogState extends State<LogDetailDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     final log = widget.log;
     final scheme = Theme.of(context).colorScheme;
 
@@ -69,7 +71,7 @@ class _LogDetailDialogState extends State<LogDetailDialog> {
           StatusBadge(status: log.status),
           const Spacer(),
           Text(
-            'Tentativas: ${log.attemptCount}/${log.maxAttempts}',
+            s.attemptsLabel(log.attemptCount, log.maxAttempts),
             style: Theme.of(context).textTheme.labelMedium,
           ),
         ],
@@ -89,14 +91,17 @@ class _LogDetailDialogState extends State<LogDetailDialog> {
               _InfoLine(label: 'Send ID', value: log.sendId),
               if (log.idempotencyKey != null)
                 _InfoLine(label: 'Idempotency-Key', value: log.idempotencyKey!),
-              _InfoLine(label: 'Destinatário', value: log.destination),
+              _InfoLine(label: s.detailRecipient, value: log.destination),
               if (log.requestedProvider != null)
                 _InfoLine(
-                  label: 'Provedor solicitado',
+                  label: s.detailRequestedProvider,
                   value: log.requestedProvider!,
                 ),
               if (log.usedProvider != null)
-                _InfoLine(label: 'Provedor utilizado', value: log.usedProvider!),
+                _InfoLine(
+                  label: s.detailUsedProvider,
+                  value: log.usedProvider!,
+                ),
               if (log.providerMessageId != null)
                 _InfoLine(
                   label: 'Provider Message ID',
@@ -104,28 +109,28 @@ class _LogDetailDialogState extends State<LogDetailDialog> {
                 ),
               if (log.createdAt != null)
                 _InfoLine(
-                  label: 'Criado em',
+                  label: s.detailCreatedAt,
                   value: _dateFmt.format(log.createdAt!),
                 ),
               if (log.sentAt != null)
                 _InfoLine(
-                  label: 'Enviado ao provedor',
+                  label: s.detailSentAt,
                   value: _dateFmt.format(log.sentAt!),
                 ),
               if (log.deliveredAt != null)
                 _InfoLine(
-                  label: 'Entregue (webhook)',
+                  label: s.detailDeliveredAt,
                   value: _dateFmt.format(log.deliveredAt!),
                 ),
               if (log.readAt != null)
                 _InfoLine(
-                  label: 'Lida (webhook)',
+                  label: s.detailReadAt,
                   value: _dateFmt.format(log.readAt!),
                 ),
               if (log.lastError != null && log.lastError!.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 FeedbackBanner(
-                  message: 'Último erro: ${log.lastError}',
+                  message: s.detailLastError(log.lastError!),
                   isError: true,
                 ),
               ],
@@ -133,15 +138,14 @@ class _LogDetailDialogState extends State<LogDetailDialog> {
               const Divider(),
               const SizedBox(height: 10),
               Text(
-                'Conteúdo',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                s.detailContentHeading,
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
               if (log.subject != null && log.subject!.isNotEmpty) ...[
                 const SizedBox(height: 6),
                 SelectableText(
-                  'Assunto: ${log.subject}',
+                  s.detailSubjectLine(log.subject!),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ],
@@ -154,20 +158,19 @@ class _LogDetailDialogState extends State<LogDetailDialog> {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: scheme.outlineVariant),
                 ),
-                child: SelectableText(log.body ?? '(sem corpo)'),
+                child: SelectableText(log.body ?? s.noBodyPlaceholder),
               ),
               if (log.attachmentsCount > 0) ...[
                 const SizedBox(height: 16),
                 Text(
-                  'Anexos (${log.attachmentsCount})',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  s.detailAttachmentsHeading(log.attachmentsCount),
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 if (log.attachments.isEmpty)
                   Text(
-                    '${log.attachmentsCount} arquivo(s) anexado(s) neste envio.',
+                    s.detailAttachmentsSummary(log.attachmentsCount),
                     style: Theme.of(context).textTheme.bodySmall,
                   )
                 else
@@ -207,10 +210,9 @@ class _LogDetailDialogState extends State<LogDetailDialog> {
               if (log.attempts.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 Text(
-                  'Histórico de Tentativas (${log.attempts.length})',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  s.detailAttemptsHeading(log.attempts.length),
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 for (final att in log.attempts)
@@ -275,10 +277,9 @@ class _LogDetailDialogState extends State<LogDetailDialog> {
               if (log.webhookEvents.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 Text(
-                  'Eventos de Webhook (${log.webhookEvents.length})',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  s.detailWebhooksHeading(log.webhookEvents.length),
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 for (final evt in log.webhookEvents)
@@ -338,9 +339,9 @@ class _LogDetailDialogState extends State<LogDetailDialog> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: _overrideProviderController,
-                  decoration: const InputDecoration(
-                    labelText: 'Override de provedor para Replay (opcional)',
-                    hintText: 'Ex.: smtp-mailpit ou deixe vazio para padrão',
+                  decoration: InputDecoration(
+                    labelText: s.replayOverrideLabel,
+                    hintText: s.replayOverrideHint,
                   ),
                 ),
               ],
@@ -351,7 +352,7 @@ class _LogDetailDialogState extends State<LogDetailDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Fechar'),
+          child: Text(s.close),
         ),
         if (log.status.canReplay)
           FilledButton.icon(
@@ -363,7 +364,7 @@ class _LogDetailDialogState extends State<LogDetailDialog> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.replay_rounded, size: 18),
-            label: const Text('Reprocessar (Replay)'),
+            label: Text(s.replayActionBtn),
           ),
       ],
     );

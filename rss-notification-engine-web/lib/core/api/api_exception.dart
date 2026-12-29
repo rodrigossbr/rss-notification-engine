@@ -29,9 +29,12 @@ class ApiException implements Exception {
         }
 
         final messageParts = <String>[
-          if (detail != null && detail.isNotEmpty) detail
-          else if (title != null && title.isNotEmpty) title
-          else 'Erro HTTP $statusCode',
+          if (detail != null && detail.isNotEmpty)
+            detail
+          else if (title != null && title.isNotEmpty)
+            title
+          else
+            'Erro HTTP $statusCode',
           if (fieldErrors.isNotEmpty)
             fieldErrors.entries.map((e) => '${e.key}: ${e.value}').join(' | '),
         ];

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n/app_i18n.dart';
 import '../../core/models/enums.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -67,7 +68,7 @@ class StatusBadge extends StatelessWidget {
           Icon(icon, size: 14, color: fg),
           const SizedBox(width: 5),
           Text(
-            status.label,
+            AppStrings.of(context).statusLabel(status),
             style: TextStyle(
               color: fg,
               fontSize: 12,
@@ -94,7 +95,8 @@ class ChannelBadge extends StatelessWidget {
       NotificationChannel.push =>
         isDark ? AppBrand.brightCyan : AppBrand.oceanCyan,
       NotificationChannel.whatsapp => AppBrand.emerald,
-      NotificationChannel.sms => isDark ? const Color(0xFF2DD4BF) : AppBrand.teal,
+      NotificationChannel.sms =>
+        isDark ? const Color(0xFF2DD4BF) : AppBrand.teal,
     };
 
     return Container(
@@ -110,7 +112,7 @@ class ChannelBadge extends StatelessWidget {
           Icon(channel.icon, size: 14, color: color),
           const SizedBox(width: 6),
           Text(
-            channel.label,
+            AppStrings.of(context).channelLabel(channel),
             style: TextStyle(
               color: color,
               fontSize: 12,

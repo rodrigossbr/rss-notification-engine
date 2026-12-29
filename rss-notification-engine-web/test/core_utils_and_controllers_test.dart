@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rss_notification_engine_web/core/api/api_exception.dart';
+import 'package:rss_notification_engine_web/core/i18n/app_i18n.dart';
+import 'package:rss_notification_engine_web/core/i18n/url_lang_sync.dart';
 import 'package:rss_notification_engine_web/core/models/enums.dart';
 import 'package:rss_notification_engine_web/core/models/notification_models.dart';
 import 'package:rss_notification_engine_web/core/models/provider_models.dart';
@@ -55,28 +57,34 @@ void main() {
   });
 
   group('ApiException', () {
-    test('parses RFC 7807 ProblemDetail, title-only, plain text, and empty bodies', () {
-      final full = ApiException.fromResponse(
-        400,
-        '{"title":"Erro","detail":"Inválido","errors":{"email":"inválido"}}',
-      );
-      expect(full.statusCode, 400);
-      expect(full.title, 'Erro');
-      expect(full.fieldErrors['email'], 'inválido');
-      expect(full.toString(), contains('Inválido'));
+    test(
+      'parses RFC 7807 ProblemDetail, title-only, plain text, and empty bodies',
+      () {
+        final full = ApiException.fromResponse(
+          400,
+          '{"title":"Erro","detail":"Inválido","errors":{"email":"inválido"}}',
+        );
+        expect(full.statusCode, 400);
+        expect(full.title, 'Erro');
+        expect(full.fieldErrors['email'], 'inválido');
+        expect(full.toString(), contains('Inválido'));
 
-      final titleOnly = ApiException.fromResponse(403, '{"title":"Proibido"}');
-      expect(titleOnly.message, 'Proibido');
+        final titleOnly = ApiException.fromResponse(
+          403,
+          '{"title":"Proibido"}',
+        );
+        expect(titleOnly.message, 'Proibido');
 
-      final statusOnly = ApiException.fromResponse(500, '{}');
-      expect(statusOnly.message, 'Erro HTTP 500');
+        final statusOnly = ApiException.fromResponse(500, '{}');
+        expect(statusOnly.message, 'Erro HTTP 500');
 
-      final plainText = ApiException.fromResponse(502, 'Bad Gateway');
-      expect(plainText.message, 'Bad Gateway');
+        final plainText = ApiException.fromResponse(502, 'Bad Gateway');
+        expect(plainText.message, 'Bad Gateway');
 
-      final empty = ApiException.fromResponse(503, '   ');
-      expect(empty.message, 'Erro HTTP 503');
-    });
+        final empty = ApiException.fromResponse(503, '   ');
+        expect(empty.message, 'Erro HTTP 503');
+      },
+    );
   });
 
   group('Enums & Models', () {
@@ -192,47 +200,113 @@ void main() {
   });
 
   group('AppSettingsController', () {
-    test('loads, toggles theme, updates connection, and tracks API online state', () async {
-      SharedPreferences.setMockInitialValues({
-        'rss_notif_theme': 'light',
-        'rss_notif_api_base_url': 'https://custom.api',
-        'rss_notif_api_key': 'my-key',
-      });
+    test(
+      'loads, toggles theme, updates connection, and tracks API online state',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          'rss_notif_theme': 'light',
+          'rss_notif_api_base_url': 'https://custom.api',
+          'rss_notif_api_key': 'my-key',
+        });
 
-      final controller = AppSettingsController();
-      await controller.load();
-      expect(controller.themeMode, ThemeMode.light);
-      expect(controller.isDarkMode, isFalse);
-      expect(controller.apiBaseUrl, 'https://custom.api');
-      expect(controller.apiKey, 'my-key');
+        final controller = AppSettingsController();
+        await controller.load();
+        expect(controller.themeMode, ThemeMode.light);
+        expect(controller.isDarkMode, isFalse);
+        expect(controller.apiBaseUrl, 'https://custom.api');
+        expect(controller.apiKey, 'my-key');
 
-      await controller.toggleTheme();
-      expect(controller.isDarkMode, isTrue);
-      await controller.toggleTheme();
-      expect(controller.isDarkMode, isFalse);
+        await controller.toggleTheme();
+        expect(controller.isDarkMode, isTrue);
+        await controller.toggleTheme();
+        expect(controller.isDarkMode, isFalse);
 
-      await controller.updateConnection(
-        apiBaseUrl: 'https://updated.api',
-        apiKey: 'new-key',
-      );
-      expect(controller.apiBaseUrl, 'https://updated.api');
-      expect(controller.apiKey, 'new-key');
+        await controller.updateConnection(
+          apiBaseUrl: 'https://updated.api',
+          apiKey: 'new-key',
+        );
+        expect(controller.apiBaseUrl, 'https://updated.api');
+        expect(controller.apiKey, 'new-key');
 
-      await controller.updateConnection(apiBaseUrl: '   ', apiKey: '');
-      expect(controller.apiBaseUrl, isNotEmpty);
+        await controller.updateConnection(apiBaseUrl: '   ', apiKey: '');
+        expect(controller.apiBaseUrl, isNotEmpty);
 
-      controller.setApiOnline(true);
-      expect(controller.apiOnline, isTrue);
-      controller.setApiOnline(true); // no-op branch
-      controller.setApiOnline(false);
-      expect(controller.apiOnline, isFalse);
+        controller.setApiOnline(true);
+        expect(controller.apiOnline, isTrue);
+        controller.setApiOnline(true); // no-op branch
+        controller.setApiOnline(false);
+        expect(controller.apiOnline, isFalse);
 
-      SharedPreferences.setMockInitialValues({'rss_notif_theme': 'dark'});
-      final darkController = AppSettingsController(
-        initialThemeMode: ThemeMode.light,
-      );
-      await darkController.load();
-      expect(darkController.isDarkMode, isTrue);
-    });
+        SharedPreferences.setMockInitialValues({'rss_notif_theme': 'dark'});
+        final darkController = AppSettingsController(
+          initialThemeMode: ThemeMode.light,
+        );
+        await darkController.load();
+        expect(darkController.isDarkMode, isTrue);
+      },
+    );
+
+    test(
+      'resolves language priority (?lang= > saved > locale) and toggles PT/EN',
+      () async {
+        expect(parseLangParam(null), isNull);
+        expect(parseLangParam('pt-BR'), AppLang.pt);
+        expect(parseLangParam('en_US'), AppLang.en);
+        expect(parseLangParam('fr'), isNull);
+
+        expect(
+          resolveInitialAppLang(
+            urlLang: 'en',
+            savedLang: 'pt',
+            localeLanguageCode: 'pt',
+          ),
+          AppLang.en,
+        );
+        expect(
+          resolveInitialAppLang(savedLang: 'pt', localeLanguageCode: 'en'),
+          AppLang.pt,
+        );
+        expect(resolveInitialAppLang(localeLanguageCode: 'en'), AppLang.en);
+        expect(resolveInitialAppLang(localeLanguageCode: 'pt'), AppLang.pt);
+        expect(resolveInitialAppLang(localeLanguageCode: ''), AppLang.pt);
+
+        expect(() => syncUrlLangQuery('en'), returnsNormally);
+
+        SharedPreferences.setMockInitialValues({'rss_notif_lang': 'pt'});
+        final controller = AppSettingsController();
+        await controller.load(urlLangOverride: 'en', localeLanguageCode: 'pt');
+        expect(controller.lang, AppLang.en);
+
+        await controller.setLang(AppLang.en); // no-op branch
+        await controller.toggleLang();
+        expect(controller.lang, AppLang.pt);
+        await controller.toggleLang();
+        expect(controller.lang, AppLang.en);
+
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString('rss_notif_lang'), 'en');
+
+        // Verify English strings & setting metadata branches
+        expect(AppStrings.en.heroTitle, contains('Asynchronous'));
+        expect(AppStrings.en.attemptsOption(1), '1 attempt');
+        expect(AppStrings.en.attemptsOption(3), '3 attempts');
+        expect(AppStrings.en.attachmentsCountChip(1), '1 attachment');
+        expect(AppStrings.en.attachmentsCountChip(2), '2 attachments');
+        expect(
+          AppStrings.en.settingMeta(ProviderType.mock, 'simulateFailure'),
+          isNotNull,
+        );
+        expect(AppStrings.en.settingMeta(ProviderType.mock, 'unknown'), isNull);
+        for (final key in [
+          'baseUrl',
+          'apiKey',
+          'from',
+          'webhookSecret',
+          'accessToken',
+        ]) {
+          expect(AppStrings.en.settingMeta(ProviderType.mock, key), isNotNull);
+        }
+      },
+    );
   });
 }

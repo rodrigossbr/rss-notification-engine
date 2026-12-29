@@ -6,7 +6,7 @@
   <p><a href="./README.md">Read in English</a></p>
 
   [![Versão](https://img.shields.io/badge/Vers%C3%A3o-0.1.4-blue?style=flat-square)](./rss-notification-engine-api/pom.xml)
-  [![Demo Online](https://img.shields.io/badge/Demo%20Online-GitHub%20Pages-0284c7?style=flat-square&logo=githubpages)](https://rodrigossbr.github.io/rss-notification-engine/)
+  [![Demo Online](https://img.shields.io/badge/Demo%20Online-GitHub%20Pages-0284c7?style=flat-square&logo=githubpages)](https://rodrigossbr.github.io/rss-notification-engine/?lang=pt)
   [![Swagger API](https://img.shields.io/badge/Swagger%20API-Cloud%20Run-85EA2D?style=flat-square&logo=swagger&logoColor=black)](https://rss-notification-engine-api-1000213971451.us-central1.run.app/swagger-ui.html)
   [![Java](https://img.shields.io/badge/Java-26-orange?style=flat-square&logo=openjdk)](https://openjdk.org/)
   [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.0.4-brightgreen?style=flat-square&logo=springboot)](https://spring.io/projects/spring-boot)
@@ -25,7 +25,7 @@
 O **RSS Notification Engine** é um monorepo full-stack projetado para centralizar o envio assíncrono de notificações em **E-mail**, **Push**, **WhatsApp** e **SMS**, com filas **RabbitMQ**, retries com backoff exponencial, **Dead Letter Queues (DLQ)** com replay manual, **gestão de provedores 100% no MongoDB** com **criptografia AES-256-GCM em repouso**, **recebimento de webhooks de status** (`DELIVERED`, `READ`, `BOUNCED`, `FAILED`) e **painel administrativo em Flutter Web**.
 
 > [!TIP]
-> **Demo Online:** teste o painel em **[rodrigossbr.github.io/rss-notification-engine](https://rodrigossbr.github.io/rss-notification-engine/)** e explore os endpoints no **[Swagger UI (Google Cloud Run)](https://rss-notification-engine-api-1000213971451.us-central1.run.app/swagger-ui.html)**.
+> **Demo Online:** teste o painel em **[rodrigossbr.github.io/rss-notification-engine](https://rodrigossbr.github.io/rss-notification-engine/?lang=pt)** e explore os endpoints no **[Swagger UI (Google Cloud Run)](https://rss-notification-engine-api-1000213971451.us-central1.run.app/swagger-ui.html)**.
 > *(A API da demo escala para zero no Google Cloud Run quando ociosa, então a primeira requisição pode levar alguns segundos para acordar.)*
 
 ---

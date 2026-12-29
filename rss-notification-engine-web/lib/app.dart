@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/api/notification_api_client.dart';
 import 'core/config/app_config.dart';
+import 'core/i18n/app_i18n.dart';
 import 'core/models/notification_models.dart';
 import 'core/state/app_settings_controller.dart';
 import 'core/theme/app_theme.dart';
@@ -36,30 +37,30 @@ class _RssNotificationEngineAppState extends State<RssNotificationEngineApp> {
   int _selectedIndex = 0;
   int _refreshToken = 0;
 
-  static const _destinations = [
+  List<NavDestinationItem> _buildDestinations(AppStrings s) => [
     NavDestinationItem(
-      label: 'Início',
+      label: s.navHomeLabel,
       icon: Icons.dashboard_outlined,
       selectedIcon: Icons.dashboard_rounded,
-      title: 'Dashboard & Visão Geral',
+      title: s.navHomeTitle,
     ),
     NavDestinationItem(
-      label: 'Enviar',
+      label: s.navSendLabel,
       icon: Icons.send_outlined,
       selectedIcon: Icons.send_rounded,
-      title: 'Enviar Notificações',
+      title: s.navSendTitle,
     ),
     NavDestinationItem(
-      label: 'Provedores',
+      label: s.navProvidersLabel,
       icon: Icons.dns_outlined,
       selectedIcon: Icons.dns_rounded,
-      title: 'Gestão de Provedores (MongoDB)',
+      title: s.navProvidersTitle,
     ),
     NavDestinationItem(
-      label: 'Histórico',
+      label: s.navLogsLabel,
       icon: Icons.history_outlined,
       selectedIcon: Icons.history_rounded,
-      title: 'Logs & Replay de Entregas',
+      title: s.navLogsTitle,
     ),
   ];
 
@@ -120,20 +121,26 @@ class _RssNotificationEngineAppState extends State<RssNotificationEngineApp> {
     return ListenableBuilder(
       listenable: widget.settings,
       builder: (context, _) {
-        return MaterialApp(
-          title: 'RSS Notification Engine',
-          debugShowCheckedModeBanner: false,
-          themeMode: widget.settings.themeMode,
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
-          home: Builder(
-            builder: (navContext) => AppShell(
-              selectedIndex: _selectedIndex,
-              destinations: _destinations,
-              onSelect: (index) => setState(() => _selectedIndex = index),
-              settings: widget.settings,
-              onOpenSettings: () => _openSettings(navContext),
-              child: _buildPage(),
+        final strings = widget.settings.lang == AppLang.en
+            ? AppStrings.en
+            : AppStrings.pt;
+        return AppI18nScope(
+          lang: widget.settings.lang,
+          child: MaterialApp(
+            title: 'RSS Notification Engine',
+            debugShowCheckedModeBanner: false,
+            themeMode: widget.settings.themeMode,
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            home: Builder(
+              builder: (navContext) => AppShell(
+                selectedIndex: _selectedIndex,
+                destinations: _buildDestinations(strings),
+                onSelect: (index) => setState(() => _selectedIndex = index),
+                settings: widget.settings,
+                onOpenSettings: () => _openSettings(navContext),
+                child: _buildPage(),
+              ),
             ),
           ),
         );

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/notification_api_client.dart';
+import '../../core/i18n/app_i18n.dart';
 import '../../core/models/provider_models.dart';
 import '../../shared/widgets/feedback_banner.dart';
 
@@ -20,24 +21,25 @@ class ProviderTestDialog extends StatefulWidget {
 
 class _ProviderTestDialogState extends State<ProviderTestDialog> {
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _destinationController;
-  final _subjectController = TextEditingController(
-    text: 'Teste de conectividade RSS Notification Engine',
-  );
-  final _messageController = TextEditingController(
-    text: 'Mensagem de validação síncrona disparada pelo painel Flutter Web.',
-  );
+  final _destinationController = TextEditingController();
+  final _subjectController = TextEditingController();
+  final _messageController = TextEditingController();
 
+  bool _initialized = false;
   bool _sending = false;
   String? _error;
   ProviderTestResult? _result;
 
   @override
-  void initState() {
-    super.initState();
-    _destinationController = TextEditingController(
-      text: widget.provider.channel.destinationHint,
-    );
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized) {
+      _initialized = true;
+      final s = AppStrings.of(context);
+      _destinationController.text = s.channelHint(widget.provider.channel);
+      _subjectController.text = s.testSubjectDefault;
+      _messageController.text = s.testMessageDefault;
+    }
   }
 
   @override
@@ -79,6 +81,7 @@ class _ProviderTestDialogState extends State<ProviderTestDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     final scheme = Theme.of(context).colorScheme;
     return AlertDialog(
       title: Row(
@@ -87,7 +90,7 @@ class _ProviderTestDialogState extends State<ProviderTestDialog> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Testar Provedor: ${widget.provider.code}',
+              s.testProviderTitle(widget.provider.code),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -104,7 +107,10 @@ class _ProviderTestDialogState extends State<ProviderTestDialog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Dispara um envio síncrono diretamente pelo adaptador ${widget.provider.type.label} (${widget.provider.channel.label}), sem passar pela fila RabbitMQ.',
+                  s.testProviderDesc(
+                    widget.provider.type.label,
+                    s.channelLabel(widget.provider.channel),
+                  ),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: scheme.onSurface.withValues(alpha: 0.72),
                   ),
@@ -113,29 +119,24 @@ class _ProviderTestDialogState extends State<ProviderTestDialog> {
                 TextFormField(
                   controller: _destinationController,
                   decoration: InputDecoration(
-                    labelText: 'Destino *',
-                    hintText: widget.provider.channel.destinationHint,
+                    labelText: s.testDestLabel,
+                    hintText: s.channelHint(widget.provider.channel),
                   ),
-                  validator: (v) => (v == null || v.trim().isEmpty)
-                      ? 'Informe o destino'
-                      : null,
+                  validator: (v) =>
+                      (v == null || v.trim().isEmpty) ? s.testDestError : null,
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _subjectController,
-                  decoration: const InputDecoration(
-                    labelText: 'Assunto / Título (opcional)',
-                  ),
+                  decoration: InputDecoration(labelText: s.testSubjectLabel),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _messageController,
                   maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Mensagem de teste *',
-                  ),
+                  decoration: InputDecoration(labelText: s.testMessageLabel),
                   validator: (v) => (v == null || v.trim().isEmpty)
-                      ? 'Informe a mensagem'
+                      ? s.testMessageError
                       : null,
                 ),
                 if (_error != null) ...[
@@ -157,17 +158,17 @@ class _ProviderTestDialogState extends State<ProviderTestDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Row(
+                        Row(
                           children: [
-                            Icon(
+                            const Icon(
                               Icons.check_circle,
                               color: Color(0xFF34D399),
                               size: 18,
                             ),
-                            SizedBox(width: 8),
+                            const SizedBox(width: 8),
                             Text(
-                              'Envio de teste bem-sucedido!',
-                              style: TextStyle(
+                              s.testSuccessTitle,
+                              style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                                 color: Color(0xFF34D399),
                               ),
@@ -185,7 +186,7 @@ class _ProviderTestDialogState extends State<ProviderTestDialog> {
                             _result!.rawResponse!.isNotEmpty) ...[
                           const SizedBox(height: 4),
                           SelectableText(
-                            'Resposta: ${_result!.rawResponse}',
+                            s.testResponsePrefix(_result!.rawResponse!),
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
@@ -201,7 +202,7 @@ class _ProviderTestDialogState extends State<ProviderTestDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Fechar'),
+          child: Text(s.close),
         ),
         FilledButton.icon(
           onPressed: _sending ? null : _runTest,
@@ -212,7 +213,7 @@ class _ProviderTestDialogState extends State<ProviderTestDialog> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.play_arrow_rounded, size: 18),
-          label: const Text('Disparar Teste'),
+          label: Text(s.runTestBtn),
         ),
       ],
     );

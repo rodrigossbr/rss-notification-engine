@@ -6,7 +6,7 @@
   <p><a href="./README.md">Read in English</a></p>
 
   [![Versão](https://img.shields.io/badge/Vers%C3%A3o-0.1.4-blue?style=flat-square)](./pubspec.yaml)
-  [![Demo Online](https://img.shields.io/badge/Demo%20Online-GitHub%20Pages-0284c7?style=flat-square&logo=githubpages)](https://rodrigossbr.github.io/rss-notification-engine/)
+  [![Demo Online](https://img.shields.io/badge/Demo%20Online-GitHub%20Pages-0284c7?style=flat-square&logo=githubpages)](https://rodrigossbr.github.io/rss-notification-engine/?lang=pt)
   [![Swagger API](https://img.shields.io/badge/Swagger%20API-Cloud%20Run-85EA2D?style=flat-square&logo=swagger&logoColor=black)](https://rss-notification-engine-api-1000213971451.us-central1.run.app/swagger-ui.html)
   [![Flutter](https://img.shields.io/badge/Flutter-3.50%20Web-02569B?style=flat-square&logo=flutter)](https://flutter.dev/)
   [![Dart](https://img.shields.io/badge/Dart-3.14-0175C2?style=flat-square&logo=dart)](https://dart.dev/)
@@ -22,7 +22,7 @@
 Frontend oficial do **RSS Notification Engine**, integrado a todos os endpoints REST da [`rss-notification-engine-api`](../rss-notification-engine-api/README.pt-br.md).
 
 > [!TIP]
-> **Demo Online:** acesse a interface publicada em **[rodrigossbr.github.io/rss-notification-engine](https://rodrigossbr.github.io/rss-notification-engine/)** (conectada à API de demonstração no Google Cloud Run; a primeira requisição após ociosidade pode levar alguns segundos para acordar).
+> **Demo Online:** acesse a interface publicada em **[rodrigossbr.github.io/rss-notification-engine](https://rodrigossbr.github.io/rss-notification-engine/?lang=pt)** (conectada à API de demonstração no Google Cloud Run; a primeira requisição após ociosidade pode levar alguns segundos para acordar).
 
 ---
 

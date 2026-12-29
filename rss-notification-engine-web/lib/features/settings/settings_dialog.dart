@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/notification_api_client.dart';
 import '../../core/config/app_config.dart';
+import '../../core/i18n/app_i18n.dart';
 import '../../core/state/app_settings_controller.dart';
 
 class SettingsDialog extends StatefulWidget {
@@ -73,13 +74,14 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     final scheme = Theme.of(context).colorScheme;
     return AlertDialog(
-      title: const Row(
+      title: Row(
         children: [
-          Icon(Icons.tune_rounded),
-          SizedBox(width: 10),
-          Text('Configurações de Conexão'),
+          const Icon(Icons.tune_rounded),
+          const SizedBox(width: 10),
+          Text(s.settingsTitle),
         ],
       ),
       content: SizedBox(
@@ -90,82 +92,84 @@ class _SettingsDialogState extends State<SettingsDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-            Text(
-              'Configure o endereço da API e, se o ambiente exigir autenticação, a chave X-API-Key. Os valores ficam salvos apenas no navegador.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: scheme.onSurface.withValues(alpha: 0.75),
+              Text(
+                s.settingsDesc,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.onSurface.withValues(alpha: 0.75)),
               ),
-            ),
-            const SizedBox(height: 18),
-            TextField(
-              controller: _urlController,
-              decoration: const InputDecoration(
-                labelText: 'URL Base da API',
-                hintText: 'http://localhost:8080',
-                prefixIcon: Icon(Icons.link),
+              const SizedBox(height: 18),
+              TextField(
+                controller: _urlController,
+                decoration: InputDecoration(
+                  labelText: s.apiBaseUrlLabel,
+                  hintText: 'http://localhost:8080',
+                  prefixIcon: const Icon(Icons.link),
+                ),
               ),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _apiKeyController,
-              obscureText: _obscureKey,
-              decoration: InputDecoration(
-                labelText: 'X-API-Key (opcional)',
-                hintText: 'Deixe em branco se desabilitada no backend',
-                prefixIcon: const Icon(Icons.vpn_key_outlined),
-                suffixIcon: IconButton(
-                  tooltip: _obscureKey ? 'Mostrar' : 'Ocultar',
-                  icon: Icon(
-                    _obscureKey
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
+              const SizedBox(height: 14),
+              TextField(
+                controller: _apiKeyController,
+                obscureText: _obscureKey,
+                decoration: InputDecoration(
+                  labelText: s.apiKeyLabel,
+                  hintText: s.apiKeyHint,
+                  prefixIcon: const Icon(Icons.vpn_key_outlined),
+                  suffixIcon: IconButton(
+                    tooltip: _obscureKey ? s.showTooltip : s.hideTooltip,
+                    icon: Icon(
+                      _obscureKey
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                    onPressed: () => setState(() => _obscureKey = !_obscureKey),
                   ),
-                  onPressed: () => setState(() => _obscureKey = !_obscureKey),
                 ),
               ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _testing ? null : _testConnection,
-                  icon: _testing
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.health_and_safety_outlined, size: 18),
-                  label: const Text('Testar /actuator/health'),
-                ),
-                const SizedBox(width: 12),
-                if (_testResult != null)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _testResult! ? Icons.check_circle : Icons.cancel,
-                        size: 18,
-                        color: _testResult!
-                            ? const Color(0xFF34D399)
-                            : scheme.error,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        _testResult! ? 'Conectado!' : 'Sem resposta',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _testing ? null : _testConnection,
+                    icon: _testing
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(
+                            Icons.health_and_safety_outlined,
+                            size: 18,
+                          ),
+                    label: Text(s.testHealthBtn),
+                  ),
+                  const SizedBox(width: 12),
+                  if (_testResult != null)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _testResult! ? Icons.check_circle : Icons.cancel,
+                          size: 18,
                           color: _testResult!
                               ? const Color(0xFF34D399)
                               : scheme.error,
                         ),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-          ],
-        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          _testResult! ? s.connectedLabel : s.noResponseLabel,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: _testResult!
+                                ? const Color(0xFF34D399)
+                                : scheme.error,
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
       actions: [
@@ -174,16 +178,13 @@ class _SettingsDialogState extends State<SettingsDialog> {
             _urlController.text = AppConfig.defaultApiBaseUrl;
             _apiKeyController.clear();
           },
-          child: const Text('Restaurar padrão'),
+          child: Text(s.restoreDefaultsBtn),
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancelar'),
+          child: Text(s.cancel),
         ),
-        FilledButton(
-          onPressed: _save,
-          child: const Text('Salvar'),
-        ),
+        FilledButton(onPressed: _save, child: Text(s.save)),
       ],
     );
   }

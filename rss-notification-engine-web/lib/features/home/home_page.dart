@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/notification_api_client.dart';
 import '../../core/config/app_config.dart';
+import '../../core/i18n/app_i18n.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/notification_models.dart';
 import '../../core/models/provider_models.dart';
@@ -63,6 +64,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     final enabledProviders = _providers.where((p) => p.enabled).length;
 
     return RefreshIndicator(
@@ -92,7 +94,7 @@ class _HomePageState extends State<HomePage> {
                   FeedbackBanner(
                     message: _error!,
                     isError: true,
-                    actionLabel: 'Tentar novamente',
+                    actionLabel: s.retry,
                     onAction: _loadData,
                   ),
                   const SizedBox(height: 20),
@@ -116,19 +118,19 @@ class _HomePageState extends State<HomePage> {
                       final wide = constraints.maxWidth >= 820;
                       final cards = [
                         _BreakdownCard(
-                          title: 'Envios por Canal',
+                          title: s.breakdownByChannel,
                           icon: Icons.hub_outlined,
                           data: _stats?.byChannel ?? const {},
                           accentColor: AppBrand.brightBlue,
                         ),
                         _BreakdownCard(
-                          title: 'Envios por Status',
+                          title: s.breakdownByStatus,
                           icon: Icons.analytics_outlined,
                           data: _stats?.byStatus ?? const {},
                           accentColor: AppBrand.brightCyan,
                         ),
                         _BreakdownCard(
-                          title: 'Envios por Provedor',
+                          title: s.breakdownByProvider,
                           icon: Icons.dns_outlined,
                           data: _stats?.byProvider ?? const {},
                           accentColor: AppBrand.emerald,
@@ -160,9 +162,7 @@ class _HomePageState extends State<HomePage> {
                     },
                   ),
                   const SizedBox(height: 20),
-                  _ArchitectureSummaryCard(
-                    onLogs: () => widget.onNavigate(3),
-                  ),
+                  _ArchitectureSummaryCard(onLogs: () => widget.onNavigate(3)),
                 ],
               ],
             ),
@@ -190,6 +190,7 @@ class _HeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -263,7 +264,7 @@ class _HeroCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         IconButton(
-                          tooltip: 'Atualizar métricas',
+                          tooltip: s.refreshMetrics,
                           onPressed: loading ? null : onRefresh,
                           icon: loading
                               ? const SizedBox(
@@ -279,13 +280,13 @@ class _HeroCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      'Hub Assíncrono de Notificações Multi-Canal',
+                      s.heroTitle,
                       style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Centralize o disparo de E-mail, Push, WhatsApp e SMS com filas RabbitMQ, retry com backoff exponencial, Dead Letter Queue (DLQ) com replay, provedores gerenciados no MongoDB com criptografia AES-256-GCM e fallback automático por prioridade.',
+                      s.heroDesc,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: scheme.onSurface.withValues(alpha: 0.78),
                         height: 1.5,
@@ -299,7 +300,7 @@ class _HeroCard extends StatelessWidget {
                         FilledButton.icon(
                           onPressed: onSend,
                           icon: const Icon(Icons.send_rounded, size: 18),
-                          label: const Text('Enviar Notificação'),
+                          label: Text(s.sendNotificationBtn),
                         ),
                         OutlinedButton.icon(
                           onPressed: onProviders,
@@ -307,7 +308,7 @@ class _HeroCard extends StatelessWidget {
                             Icons.settings_input_component,
                             size: 18,
                           ),
-                          label: const Text('Gerenciar Provedores'),
+                          label: Text(s.manageProvidersBtn),
                         ),
                         if (swaggerUrl != null)
                           OutlinedButton.icon(
@@ -368,32 +369,33 @@ class _KpiGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     final items = [
       _KpiItem(
-        label: 'Total de Notificações',
+        label: s.kpiTotalLabel,
         value: '$total',
-        subtitle: 'Registros acumulados',
+        subtitle: s.kpiTotalSub,
         icon: Icons.all_inbox_rounded,
         color: AppBrand.brightBlue,
       ),
       _KpiItem(
-        label: 'Entregues (24h)',
+        label: s.kpiSentLabel,
         value: '$sent24h',
-        subtitle: 'Status SENT',
+        subtitle: s.kpiSentSub,
         icon: Icons.check_circle_outline,
         color: AppBrand.emerald,
       ),
       _KpiItem(
-        label: 'Falhas / DLQ (24h)',
+        label: s.kpiFailedLabel,
         value: '$failed24h',
-        subtitle: 'Elegíveis para replay',
+        subtitle: s.kpiFailedSub,
         icon: Icons.warning_amber_rounded,
         color: const Color(0xFFF87171),
       ),
       _KpiItem(
-        label: 'Provedores Ativos',
+        label: s.kpiProvidersLabel,
         value: '$activeProviders / $totalProviders',
-        subtitle: 'Persistidos no MongoDB',
+        subtitle: s.kpiProvidersSub,
         icon: Icons.dns_outlined,
         color: AppBrand.brightCyan,
       ),
@@ -469,9 +471,8 @@ class _KpiItem extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     value,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
+                    style: Theme.of(context).textTheme.headlineSmall
+                        ?.copyWith(fontWeight: FontWeight.w800),
                   ),
                   Text(
                     subtitle,
@@ -521,10 +522,12 @@ class _BreakdownCard extends StatelessWidget {
               children: [
                 Icon(icon, size: 18, color: accentColor),
                 const SizedBox(width: 8),
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+                Expanded(
+                  child: Text(
+                    title,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
@@ -532,10 +535,9 @@ class _BreakdownCard extends StatelessWidget {
             const SizedBox(height: 16),
             if (entries.isEmpty)
               Text(
-                'Nenhum envio registrado ainda.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurface.withValues(alpha: 0.6),
-                ),
+                AppStrings.of(context).breakdownEmpty,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.onSurface.withValues(alpha: 0.6)),
               )
             else
               for (final entry in entries) ...[
@@ -545,17 +547,15 @@ class _BreakdownCard extends StatelessWidget {
                     Flexible(
                       child: Text(
                         entry.key,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(fontWeight: FontWeight.w600),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     Text(
                       '${entry.value}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ],
                 ),
@@ -585,6 +585,7 @@ class _ArchitectureSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     final scheme = Theme.of(context).colorScheme;
     return Card(
       child: Padding(
@@ -598,18 +599,17 @@ class _ArchitectureSummaryCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Canais Suportados & Fluxo de Entrega',
+                    s.supportedChannelsTitle,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: Theme.of(context).textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
                 const SizedBox(width: 8),
                 TextButton.icon(
                   onPressed: onLogs,
                   icon: const Icon(Icons.history, size: 18),
-                  label: const Text('Ver histórico'),
+                  label: Text(s.viewHistory),
                 ),
               ],
             ),
@@ -635,12 +635,12 @@ class _ArchitectureSummaryCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              ch.label,
+                              s.channelLabel(ch),
                               style: Theme.of(context).textTheme.titleSmall
                                   ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                             Text(
-                              'Ex.: ${ch.destinationHint}',
+                              '${s.examplePrefix} ${s.channelHint(ch)}',
                               style: Theme.of(context).textTheme.labelSmall
                                   ?.copyWith(
                                     color: scheme.onSurface.withValues(

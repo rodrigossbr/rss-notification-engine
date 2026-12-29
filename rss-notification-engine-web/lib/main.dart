@@ -15,10 +15,5 @@ Future<void> main() async {
     apiKeyProvider: () => settings.apiKey,
   );
 
-  runApp(
-    RssNotificationEngineApp(
-      settings: settings,
-      apiClient: apiClient,
-    ),
-  );
+  runApp(RssNotificationEngineApp(settings: settings, apiClient: apiClient));
 }

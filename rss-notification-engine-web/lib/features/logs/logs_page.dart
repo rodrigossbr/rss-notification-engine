@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/api/notification_api_client.dart';
+import '../../core/i18n/app_i18n.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/notification_models.dart';
 import '../../shared/widgets/feedback_banner.dart';
@@ -92,17 +93,16 @@ class _LogsPageState extends State<LogsPage> {
       builder: (_) => LogDetailDialog(apiClient: widget.apiClient, log: log),
     );
     if (replayed == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Notificação reenfileirada para reprocessamento!'),
-        ),
-      );
+      final s = AppStrings.of(context);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(s.replayQueuedToast)));
       await _load();
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     final scheme = Theme.of(context).colorScheme;
     final items = _paged?.content ?? const <NotificationLogModel>[];
     final rawTotalPages = _paged?.totalPages ?? 1;
@@ -130,17 +130,19 @@ class _LogsPageState extends State<LogsPage> {
                         SizedBox(
                           width: 170,
                           child: DropdownButtonFormField<NotificationChannel?>(
-                            key: ValueKey('ch-${_channelFilter?.apiValue}'),
+                            key: ValueKey(
+                              'ch-${_channelFilter?.apiValue}-${s.lang.code}',
+                            ),
                             isExpanded: true,
                             initialValue: _channelFilter,
-                            decoration: const InputDecoration(
-                              labelText: 'Canal',
+                            decoration: InputDecoration(
+                              labelText: s.filterChannelLabel,
                             ),
                             items: [
-                              const DropdownMenuItem(
+                              DropdownMenuItem(
                                 value: null,
                                 child: Text(
-                                  'Todos',
+                                  s.all,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
@@ -148,7 +150,7 @@ class _LogsPageState extends State<LogsPage> {
                                 (c) => DropdownMenuItem(
                                   value: c,
                                   child: Text(
-                                    c.label,
+                                    s.channelLabel(c),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
@@ -163,25 +165,27 @@ class _LogsPageState extends State<LogsPage> {
                         SizedBox(
                           width: 170,
                           child: DropdownButtonFormField<NotificationStatus?>(
-                            key: ValueKey('st-${_statusFilter?.apiValue}'),
+                            key: ValueKey(
+                              'st-${_statusFilter?.apiValue}-${s.lang.code}',
+                            ),
                             isExpanded: true,
                             initialValue: _statusFilter,
-                            decoration: const InputDecoration(
-                              labelText: 'Status',
+                            decoration: InputDecoration(
+                              labelText: s.filterStatusLabel,
                             ),
                             items: [
-                              const DropdownMenuItem(
+                              DropdownMenuItem(
                                 value: null,
                                 child: Text(
-                                  'Todos',
+                                  s.all,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                               ...NotificationStatus.values.map(
-                                (s) => DropdownMenuItem(
-                                  value: s,
+                                (st) => DropdownMenuItem(
+                                  value: st,
                                   child: Text(
-                                    s.label,
+                                    s.statusLabel(st),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
@@ -197,9 +201,9 @@ class _LogsPageState extends State<LogsPage> {
                           width: 230,
                           child: TextField(
                             controller: _destinationController,
-                            decoration: const InputDecoration(
-                              labelText: 'Destinatário',
-                              hintText: 'Filtrar por destino',
+                            decoration: InputDecoration(
+                              labelText: s.filterDestLabel,
+                              hintText: s.filterDestHint,
                             ),
                             onSubmitted: (_) => _load(targetPage: 0),
                           ),
@@ -208,21 +212,23 @@ class _LogsPageState extends State<LogsPage> {
                           width: 240,
                           child: TextField(
                             controller: _sendIdController,
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               labelText: 'Send ID (UUID)',
-                              hintText: 'Filtrar por lote',
+                              hintText: s.filterSendIdHint,
                             ),
                             onSubmitted: (_) => _load(targetPage: 0),
                           ),
                         ),
                         FilledButton.icon(
-                          onPressed: _loading ? null : () => _load(targetPage: 0),
+                          onPressed: _loading
+                              ? null
+                              : () => _load(targetPage: 0),
                           icon: const Icon(Icons.search, size: 18),
-                          label: const Text('Filtrar'),
+                          label: Text(s.filter),
                         ),
                         OutlinedButton(
                           onPressed: _loading ? null : _clearFilters,
-                          child: const Text('Limpar'),
+                          child: Text(s.clear),
                         ),
                       ],
                     ),
@@ -233,7 +239,7 @@ class _LogsPageState extends State<LogsPage> {
                   FeedbackBanner(
                     message: _error!,
                     isError: true,
-                    actionLabel: 'Tentar novamente',
+                    actionLabel: s.retry,
                     onAction: _load,
                   ),
                   const SizedBox(height: 18),
@@ -244,11 +250,10 @@ class _LogsPageState extends State<LogsPage> {
                     child: Center(child: CircularProgressIndicator()),
                   )
                 else if (items.isEmpty)
-                  const EmptyStateView(
+                  EmptyStateView(
                     icon: Icons.history_toggle_off,
-                    title: 'Nenhum log encontrado',
-                    subtitle:
-                        'Envie uma notificação ou ajuste os filtros para visualizar registros.',
+                    title: s.noLogsTitle,
+                    subtitle: s.noLogsSub,
                   )
                 else ...[
                   Card(
@@ -320,7 +325,9 @@ class _LogsPageState extends State<LogsPage> {
                                                   ),
                                                   const SizedBox(width: 3),
                                                   Text(
-                                                    '${log.attachmentsCount} anexo(s)',
+                                                    s.attachmentsCountChip(
+                                                      log.attachmentsCount,
+                                                    ),
                                                     style: TextStyle(
                                                       fontSize: 11,
                                                       fontWeight:
@@ -337,7 +344,8 @@ class _LogsPageState extends State<LogsPage> {
                                       Text(
                                         log.subject?.isNotEmpty == true
                                             ? '${log.subject} — ${log.body ?? ''}'
-                                            : (log.body ?? '(sem conteúdo)'),
+                                            : (log.body ??
+                                                  s.noContentPlaceholder),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: Theme.of(context)
@@ -350,7 +358,7 @@ class _LogsPageState extends State<LogsPage> {
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        '${log.createdAt != null ? _dateFmt.format(log.createdAt!) : '-'} • Tentativas: ${log.attemptCount}/${log.maxAttempts}',
+                                        '${log.createdAt != null ? _dateFmt.format(log.createdAt!) : '-'} • ${s.attemptsLabel(log.attemptCount, log.maxAttempts)}',
                                         style: Theme.of(context)
                                             .textTheme
                                             .labelSmall
@@ -393,7 +401,11 @@ class _LogsPageState extends State<LogsPage> {
                       runSpacing: 10,
                       children: [
                         Text(
-                          'Total: ${_paged?.totalElements ?? 0} registro(s) • Página ${_page + 1} de $totalPages',
+                          s.paginationSummary(
+                            _paged?.totalElements ?? 0,
+                            _page + 1,
+                            totalPages,
+                          ),
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                         Row(
@@ -404,7 +416,7 @@ class _LogsPageState extends State<LogsPage> {
                                   ? () => _load(targetPage: _page - 1)
                                   : null,
                               icon: const Icon(Icons.chevron_left, size: 18),
-                              label: const Text('Anterior'),
+                              label: Text(s.previousPage),
                             ),
                             const SizedBox(width: 8),
                             OutlinedButton.icon(
@@ -412,7 +424,7 @@ class _LogsPageState extends State<LogsPage> {
                                   ? () => _load(targetPage: _page + 1)
                                   : null,
                               icon: const Icon(Icons.chevron_right, size: 18),
-                              label: const Text('Próxima'),
+                              label: Text(s.nextPage),
                             ),
                           ],
                         ),

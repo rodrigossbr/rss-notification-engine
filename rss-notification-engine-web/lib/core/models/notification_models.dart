@@ -35,8 +35,8 @@ class AttachmentSummaryModel {
   factory AttachmentSummaryModel.fromJson(Map<String, dynamic> json) {
     return AttachmentSummaryModel(
       filename: (json['filename'] ?? '').toString(),
-      contentType:
-          (json['contentType'] ?? 'application/octet-stream').toString(),
+      contentType: (json['contentType'] ?? 'application/octet-stream')
+          .toString(),
       sizeBytes: (json['sizeBytes'] as num?)?.toInt() ?? 0,
     );
   }
@@ -294,8 +294,8 @@ class NotificationLogModel {
       subject: json['subject'] as String?,
       body: json['body'] as String?,
       html: json['html'] == true,
-      attachmentsCount: (json['attachmentsCount'] as num?)?.toInt() ??
-          attachments.length,
+      attachmentsCount:
+          (json['attachmentsCount'] as num?)?.toInt() ?? attachments.length,
       attachments: attachments,
       metadata: parsedMeta,
       status: NotificationStatus.fromApi(json['status'] as String?),

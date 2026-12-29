@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/notification_api_client.dart';
 import '../../core/config/app_config.dart';
+import '../../core/i18n/app_i18n.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/provider_models.dart';
 import '../../shared/widgets/feedback_banner.dart';
@@ -77,12 +78,13 @@ class _ProvidersPageState extends State<ProvidersPage> {
       ),
     );
     if (saved != null && mounted) {
+      final s = AppStrings.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             existing == null
-                ? 'Provedor "${saved.code}" cadastrado no MongoDB!'
-                : 'Provedor "${saved.code}" atualizado!',
+                ? s.providerCreatedToast(saved.code)
+                : s.providerUpdatedToast(saved.code),
           ),
         ),
       );
@@ -96,31 +98,30 @@ class _ProvidersPageState extends State<ProvidersPage> {
       await _load();
     } catch (ex) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erro ao alterar status: $ex')),
-      );
+      final s = AppStrings.of(context);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(s.toggleStatusError(ex))));
     }
   }
 
   Future<void> _deleteProvider(ProviderConfigModel provider) async {
+    final s = AppStrings.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Remover provedor'),
-        content: Text(
-          'Tem certeza que deseja excluir o provedor "${provider.name}" (${provider.code}) do MongoDB?',
-        ),
+        title: Text(s.deleteProviderTitle),
+        content: Text(s.deleteProviderConfirm(provider.name, provider.code)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
+            child: Text(s.cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(ctx).colorScheme.error,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Excluir'),
+            child: Text(s.delete),
           ),
         ],
       ),
@@ -132,14 +133,13 @@ class _ProvidersPageState extends State<ProvidersPage> {
       await widget.apiClient.deleteProvider(provider.code);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Provedor "${provider.code}" removido.')),
+        SnackBar(content: Text(s.providerDeletedToast(provider.code))),
       );
       await _load();
     } catch (ex) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erro ao remover: $ex')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(s.deleteProviderError(ex))));
     }
   }
 
@@ -147,15 +147,14 @@ class _ProvidersPageState extends State<ProvidersPage> {
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => ProviderTestDialog(
-        apiClient: widget.apiClient,
-        provider: provider,
-      ),
+      builder: (_) =>
+          ProviderTestDialog(apiClient: widget.apiClient, provider: provider),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     final scheme = Theme.of(context).colorScheme;
     final readOnly = _isReadOnly;
 
@@ -171,10 +170,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (readOnly) ...[
-                  const FeedbackBanner(
-                    message:
-                        'Modo demonstração (GitHub): criação, edição, remoção e visualização de chaves/credenciais dos provedores estão bloqueadas neste ambiente.',
-                  ),
+                  FeedbackBanner(message: s.demoReadOnlyBanner),
                   const SizedBox(height: 16),
                 ],
                 Wrap(
@@ -184,7 +180,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
                   children: [
                     ChoiceChip(
                       selected: _channelFilter == null,
-                      label: const Text('Todos os canais'),
+                      label: Text(s.allChannels),
                       onSelected: (_) {
                         setState(() => _channelFilter = null);
                         _load();
@@ -194,7 +190,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
                       (ch) => ChoiceChip(
                         selected: _channelFilter == ch,
                         avatar: Icon(ch.icon, size: 16),
-                        label: Text(ch.label),
+                        label: Text(s.channelLabel(ch)),
                         onSelected: (_) {
                           setState(() => _channelFilter = ch);
                           _load();
@@ -206,11 +202,11 @@ class _ProvidersPageState extends State<ProvidersPage> {
                       FilledButton.icon(
                         onPressed: _catalog == null ? null : () => _openForm(),
                         icon: const Icon(Icons.add, size: 18),
-                        label: const Text('Novo Provedor'),
+                        label: Text(s.newProvider),
                       ),
                     ],
                     IconButton(
-                      tooltip: 'Atualizar lista',
+                      tooltip: s.refreshList,
                       onPressed: _loading ? null : _load,
                       icon: const Icon(Icons.refresh),
                     ),
@@ -221,7 +217,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
                   FeedbackBanner(
                     message: _error!,
                     isError: true,
-                    actionLabel: 'Tentar novamente',
+                    actionLabel: s.retry,
                     onAction: _load,
                   ),
                   const SizedBox(height: 18),
@@ -234,10 +230,10 @@ class _ProvidersPageState extends State<ProvidersPage> {
                 else if (_providers.isEmpty)
                   EmptyStateView(
                     icon: Icons.dns_outlined,
-                    title: 'Nenhum provedor cadastrado',
+                    title: s.noProvidersTitle,
                     subtitle: readOnly
-                        ? 'Nenhum provedor disponível neste canal no momento.'
-                        : 'Cadastre um provedor no MongoDB para habilitar envios neste canal.',
+                        ? s.noProvidersReadOnlySub
+                        : s.noProvidersSub,
                     action: readOnly
                         ? null
                         : FilledButton.icon(
@@ -245,7 +241,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
                                 ? null
                                 : () => _openForm(),
                             icon: const Icon(Icons.add),
-                            label: const Text('Cadastrar Provedor'),
+                            label: Text(s.registerProviderBtn),
                           ),
                   )
                 else
@@ -322,7 +318,9 @@ class _ProvidersPageState extends State<ProvidersPage> {
                                                   BorderRadius.circular(6),
                                             ),
                                             child: Text(
-                                              'Prioridade ${provider.priority}',
+                                              s.priorityBadge(
+                                                provider.priority,
+                                              ),
                                               style: TextStyle(
                                                 color: scheme.primary,
                                                 fontSize: 11,
@@ -358,7 +356,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
                                                   ),
                                                   const SizedBox(width: 4),
                                                   Text(
-                                                    'Anexos',
+                                                    s.attachmentsChip,
                                                     style: TextStyle(
                                                       color: scheme.secondary,
                                                       fontSize: 11,
@@ -390,8 +388,8 @@ class _ProvidersPageState extends State<ProvidersPage> {
                                         ),
                                         child: Text(
                                           provider.enabled
-                                              ? 'Ativo'
-                                              : 'Inativo',
+                                              ? s.activeLabel
+                                              : s.inactiveLabel,
                                           style: TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w700,
@@ -435,14 +433,12 @@ class _ProvidersPageState extends State<ProvidersPage> {
                                       vertical: 10,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: const Color(
-                                        0xFFF59E0B,
-                                      ).withValues(alpha: 0.14),
+                                      color: const Color(0xFFF59E0B)
+                                          .withValues(alpha: 0.14),
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
-                                        color: const Color(
-                                          0xFFFBBF24,
-                                        ).withValues(alpha: 0.45),
+                                        color: const Color(0xFFFBBF24)
+                                            .withValues(alpha: 0.45),
                                       ),
                                     ),
                                     child: Row(
@@ -459,10 +455,10 @@ class _ProvidersPageState extends State<ProvidersPage> {
                                         const SizedBox(width: 10),
                                         Expanded(
                                           child: Text(
-                                            'SMS real indisponível: não existe provedor 100% gratuito contínuo para SMS. Este canal funciona em modo simulado (Mock) apenas para demonstração.',
-                                            style: Theme.of(
-                                              context,
-                                            ).textTheme.bodySmall,
+                                            s.smsMockProviderNotice,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall,
                                           ),
                                         ),
                                       ],
@@ -493,10 +489,10 @@ class _ProvidersPageState extends State<ProvidersPage> {
                                         ),
                                         const SizedBox(width: 6),
                                         Text(
-                                          'Chaves e configurações ocultas no modo demonstração',
-                                          style: Theme.of(
-                                            context,
-                                          ).textTheme.labelSmall,
+                                          s.hiddenKeysNotice,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .labelSmall,
                                         ),
                                       ],
                                     ),
@@ -524,9 +520,9 @@ class _ProvidersPageState extends State<ProvidersPage> {
                                           ),
                                           child: Text(
                                             '${entry.key}: ${entry.value}',
-                                            style: Theme.of(
-                                              context,
-                                            ).textTheme.labelSmall,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelSmall,
                                           ),
                                         );
                                       }).toList(),
@@ -573,14 +569,13 @@ class _ProvidersPageState extends State<ProvidersPage> {
                                               Expanded(
                                                 child: SelectableText(
                                                   'Webhook: $webhookUrl',
-                                                  style: Theme.of(
-                                                    context,
-                                                  ).textTheme.labelSmall,
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .labelSmall,
                                                 ),
                                               ),
                                               IconButton(
-                                                tooltip:
-                                                    'Copiar URL do webhook',
+                                                tooltip: s.copyWebhookTooltip,
                                                 visualDensity:
                                                     VisualDensity.compact,
                                                 icon: const Icon(
@@ -596,9 +591,9 @@ class _ProvidersPageState extends State<ProvidersPage> {
                                                   ScaffoldMessenger.of(
                                                     context,
                                                   ).showSnackBar(
-                                                    const SnackBar(
+                                                    SnackBar(
                                                       content: Text(
-                                                        'URL de webhook copiada!',
+                                                        s.webhookCopiedToast,
                                                       ),
                                                     ),
                                                   );
@@ -623,7 +618,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
                                         Icons.bolt_rounded,
                                         size: 16,
                                       ),
-                                      label: const Text('Testar envio'),
+                                      label: Text(s.testSendBtn),
                                     ),
                                     if (!readOnly) ...[
                                       OutlinedButton.icon(
@@ -632,7 +627,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
                                           Icons.edit_outlined,
                                           size: 16,
                                         ),
-                                        label: const Text('Editar'),
+                                        label: Text(s.edit),
                                       ),
                                       OutlinedButton.icon(
                                         style: OutlinedButton.styleFrom(
@@ -644,7 +639,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
                                           Icons.delete_outline,
                                           size: 16,
                                         ),
-                                        label: const Text('Excluir'),
+                                        label: Text(s.delete),
                                       ),
                                     ],
                                   ],
